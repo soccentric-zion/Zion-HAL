@@ -1,7 +1,7 @@
 # Master Makefile for Zion HAL
 # Docker-based builds: the default (and only) build path is Docker.
 
-.DEFAULT_GOAL := help
+.DEFAULT_GOAL := all
 
 .PHONY: all build clean test format cppcheck doc help
 .PHONY: package package-deb package-rpm package-ipk
