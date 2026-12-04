@@ -14,6 +14,7 @@
 
 #include <array>
 #include <cstdio>
+#include <cstdlib>
 #include <fcntl.h>
 #include <fstream>
 #include <sstream>
@@ -290,8 +291,11 @@ TestOutput FunctionalSafetyTesting::testFaultInjectionTesting()
     data.push_back("=== Fault Injection (Zion platform Proxy) ===");
     data.push_back("[INFO] Hardware fault injection requires JTAG; software proxy used");
 
-    // Watchdog boot status (detects prior watchdog-triggered resets)
-    if (fsPathExists("/dev/watchdog0"))
+    // Watchdog boot status (detects prior watchdog-triggered resets).
+    // Opening /dev/watchdog0 arms the hardware watchdog, so it is gated
+    // behind HAL_ALLOW_WATCHDOG_ACCESS=1 (same gate as watchdog_and_reset_lib).
+    const char* wd_env = std::getenv("HAL_ALLOW_WATCHDOG_ACCESS");
+    if (fsPathExists("/dev/watchdog0") && wd_env && std::string(wd_env) == "1")
     {
         int fd = open("/dev/watchdog0", O_RDWR);
         if (fd >= 0)

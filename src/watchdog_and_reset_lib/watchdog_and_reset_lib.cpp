@@ -11,6 +11,7 @@
 
 #include <cerrno>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <fcntl.h>
 #include <fstream>
@@ -43,6 +44,31 @@ static std::string wdRunCmd(const char* cmd)
     buf[n] = '\0';
     while (n > 0 && (buf[n-1] == '\n' || buf[n-1] == '\r')) buf[--n] = '\0';
     return std::string(buf);
+}
+
+// Opening /dev/watchdog0 arms the hardware watchdog timer, and writing 'V'
+// before close only disarms it when the driver supports magic close. A
+// query-only test must not be able to reboot a live board, so device access
+// is gated behind HAL_ALLOW_WATCHDOG_ACCESS=1 (same pattern as rpu_lib's
+// HAL_ALLOW_RPU_CONTROL). When gated, query /sys/class/watchdog instead.
+static bool wdWatchdogAccessAllowed()
+{
+    const char* env = std::getenv("HAL_ALLOW_WATCHDOG_ACCESS");
+    return env && std::string(env) == "1";
+}
+
+static int wdOpenWatchdog(std::vector<std::string>& data)
+{
+    if (!wdWatchdogAccessAllowed()) {
+        data.push_back("SKIPPED: opening /dev/watchdog0 would arm the hardware watchdog; "
+                       "set HAL_ALLOW_WATCHDOG_ACCESS=1 to allow device access.");
+        for (const char* attr : {"identity", "state", "timeout", "timeleft"}) {
+            std::string v = wdReadFile(std::string("/sys/class/watchdog/watchdog0/") + attr);
+            if (!v.empty()) data.push_back(std::string("sysfs ") + attr + ": " + v);
+        }
+        return -1;
+    }
+    return open("/dev/watchdog0", O_WRONLY | O_CLOEXEC);
 }
 
 // ---------------------------------------------------------------------------
@@ -83,7 +109,7 @@ TestOutput WatchdogAndResetTesting::testWatchdogTimerFunctionality()
     }
 
     // Open watchdog (read-only check — do NOT send keep-alive or set timeout here)
-    int fd = open("/dev/watchdog0", O_WRONLY | O_CLOEXEC);
+    int fd = wdOpenWatchdog(data);
     if (fd >= 0) {
         struct watchdog_info info = {};
         if (ioctl(fd, WDIOC_GETSUPPORT, &info) == 0) {
@@ -107,7 +133,7 @@ TestOutput WatchdogAndResetTesting::testWatchdogTimerFunctionality()
         write(fd, "V", 1);
         close(fd);
         data.push_back("PASS: Watchdog opened and queried successfully.");
-    } else {
+    } else if (wdWatchdogAccessAllowed()) {
         data.push_back("WARNING: Cannot open /dev/watchdog0: " + std::string(strerror(errno)));
         data.push_back("       (May be held by systemd-watchdogd or watchdog daemon)");
     }
@@ -192,7 +218,7 @@ TestOutput WatchdogAndResetTesting::testWatchdogResetGeneration()
         }
     }
 
-    int fd = open("/dev/watchdog0", O_WRONLY | O_CLOEXEC);
+    int fd = wdOpenWatchdog(data);
     if (fd >= 0) {
         struct watchdog_info info = {};
         if (ioctl(fd, WDIOC_GETSUPPORT, &info) == 0) {
@@ -205,7 +231,7 @@ TestOutput WatchdogAndResetTesting::testWatchdogResetGeneration()
         write(fd, "V", 1);
         close(fd);
         data.push_back("PASS: Watchdog reset capability verified.");
-    } else {
+    } else if (wdWatchdogAccessAllowed()) {
         data.push_back("INFO: Cannot open watchdog (possibly held by system daemon).");
     }
 
@@ -242,7 +268,7 @@ TestOutput WatchdogAndResetTesting::testWatchdogInterruptGeneration()
         }
     }
 
-    int fd = open("/dev/watchdog0", O_WRONLY | O_CLOEXEC);
+    int fd = wdOpenWatchdog(data);
     if (fd >= 0) {
         struct watchdog_info info = {};
         if (ioctl(fd, WDIOC_GETSUPPORT, &info) == 0) {
@@ -394,7 +420,7 @@ TestOutput WatchdogAndResetTesting::testWatchdogReset()
 
     bool wdExists = (access("/dev/watchdog0", F_OK) == 0);
     if (wdExists) {
-        int fd = open("/dev/watchdog0", O_WRONLY | O_CLOEXEC);
+        int fd = wdOpenWatchdog(data);
         if (fd >= 0) {
             int bootStatus = 0;
             if (ioctl(fd, WDIOC_GETBOOTSTATUS, &bootStatus) == 0) {
