@@ -356,6 +356,13 @@ class TypedModuleHandler : public IModuleHandler {
         int     poll_ms = std::max(common.poll_interval_ms(), 100);
         int64_t max_ms  = common.run_forever() ? 0LL : common.duration_ms();
 
+        // An empty test_name makes the predicate never fire; reject instead of
+        // silently hanging (Issues.md M3). `expression` is descriptive only.
+        if (condition.test_name().empty())
+            return grpc::Status(grpc::StatusCode::INVALID_ARGUMENT,
+                                module_id_ + ": EventBased requires condition.test_name "
+                                "(the predicate matches results by name)");
+
         ::EventCriteria criteria;
         criteria.description = condition.expression().empty()
             ? ("test=" + condition.test_name() +

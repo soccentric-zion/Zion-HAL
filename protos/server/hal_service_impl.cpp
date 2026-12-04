@@ -3,6 +3,17 @@
 namespace hal {
 namespace server {
 
+// Reject a CommonConfig that sets timing fields the mode does not use, rather
+// than silently ignoring them (Issues.md M3).
+static grpc::Status RejectUnusedCommon(const hal::common::CommonConfig& c,
+                                       const std::string& rpc_name) {
+    if (c.interval_ms() != 0 || c.duration_ms() != 0 || c.run_forever() || c.poll_interval_ms() != 0)
+        return grpc::Status(grpc::StatusCode::INVALID_ARGUMENT,
+                            rpc_name + ": this mode does not use common timing fields "
+                            "(interval_ms, duration_ms, run_forever, poll_interval_ms)");
+    return grpc::Status::OK;
+}
+
 // ============================================================
 // ModuleRegistry
 // ============================================================
@@ -52,6 +63,8 @@ grpc::Status HalServiceImpl::Resolve(const std::string& module_id,
 grpc::Status HalServiceImpl::RunSingleShot(grpc::ServerContext*           ctx,
                                             const hal::SingleShotRequest* req,
                                             hal::common::ResultEnvelope*  resp) {
+    // ONE_SHOT runs everything once; timing fields in `common` have no meaning here.
+    if (auto s = RejectUnusedCommon(req->common(), "RunSingleShot"); !s.ok()) return s;
     IModuleHandler* h = nullptr;
     if (auto s = Resolve(req->module_id(), &h); !s.ok()) return s;
     return h->RunSingleShot(ctx, req->module_config(), req->common(), resp);
@@ -89,6 +102,10 @@ grpc::Status HalServiceImpl::StartEventBased(
 grpc::Status HalServiceImpl::Stop(grpc::ServerContext*    /*ctx*/,
                                    const hal::StopRequest* req,
                                    hal::StopResponse*       resp) {
+    if (!req->session_id().empty())
+        return grpc::Status(grpc::StatusCode::INVALID_ARGUMENT,
+                            "Stop: session_id is not supported; one run per module is tracked, "
+                            "Stop always stops the active run");
     if (req->module_id().empty()) {
         for (const auto& info : registry_->ListAll()) {
             auto* h = registry_->Find(info.id());
@@ -109,6 +126,9 @@ grpc::Status HalServiceImpl::Stop(grpc::ServerContext*    /*ctx*/,
 grpc::Status HalServiceImpl::Pause(grpc::ServerContext*     /*ctx*/,
                                     const hal::PauseRequest* req,
                                     hal::PauseResponse*      resp) {
+    if (!req->session_id().empty())
+        return grpc::Status(grpc::StatusCode::INVALID_ARGUMENT,
+                            "Pause: session_id is not supported; one run per module is tracked");
     if (req->module_id().empty()) {
         for (const auto& info : registry_->ListAll()) {
             auto* h = registry_->Find(info.id());
@@ -129,6 +149,9 @@ grpc::Status HalServiceImpl::Pause(grpc::ServerContext*     /*ctx*/,
 grpc::Status HalServiceImpl::Resume(grpc::ServerContext*      /*ctx*/,
                                      const hal::ResumeRequest* req,
                                      hal::ResumeResponse*      resp) {
+    if (!req->session_id().empty())
+        return grpc::Status(grpc::StatusCode::INVALID_ARGUMENT,
+                            "Resume: session_id is not supported; one run per module is tracked");
     if (req->module_id().empty()) {
         for (const auto& info : registry_->ListAll()) {
             auto* h = registry_->Find(info.id());
