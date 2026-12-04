@@ -35,11 +35,15 @@ IP_KV260 := 192.168.1.60
 #   make deploy USER=pi PASS=<password>
 #   HAL_SSH_USER=pi HAL_SSH_PASS=<password> make deploy
 # Do NOT commit real credentials here.
-USER := $(or $(HAL_SSH_USER),root)
+# Host key checking stays ON (default ssh behaviour); prefer key auth over
+# PASS= so the password does not appear in the process list via sshpass -p.
+# Note: the remote path /tmp/acu-test is fixed and world-writable on the
+# target; use a hardened target or change the path if that matters to you.
+USER := $(or $(HAL_SSH_USER),$(shell id -un),root)
 PASS := $(HAL_SSH_PASS)
 SSHPASS := $(if $(PASS),sshpass -p $(PASS))
-SSH := $(SSHPASS) ssh -o StrictHostKeyChecking=no
-SCP := $(SSHPASS) scp -o StrictHostKeyChecking=no
+SSH := $(SSHPASS) ssh
+SCP := $(SSHPASS) scp
 
 # Default target
 all: docker-build ## Default target: Docker cross-build (fleet standard)
