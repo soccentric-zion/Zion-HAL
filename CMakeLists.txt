@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.10)
+cmake_minimum_required(VERSION 3.12)
 project(ACUFullTest VERSION 1.0 LANGUAGES CXX)
 
 # ---------------------------------------------------------------------------
@@ -67,11 +67,15 @@ message("Doxygen need to be installed to generate the doxygen documentation")
 endif() # Add proto layer (Protobuf + gRPC generated sources and hal_protos library)
 add_subdirectory(protos) # Add src directory
 add_subdirectory(src) # Collect all source files from src for combined libraries
-file(GLOB_RECURSE SRC_SOURCES CONFIGURE_DEPENDS "src/*.cpp") # Create static library
-add_library(acu_full_test STATIC ${SRC_SOURCES})
+file(GLOB_RECURSE SRC_SOURCES CONFIGURE_DEPENDS "src/*.cpp") # Compile each source once; both aggregate libraries share the objects
+add_library(acu_full_test_obj OBJECT ${SRC_SOURCES})
+target_include_directories(acu_full_test_obj PUBLIC src)
+target_link_libraries(acu_full_test_obj Threads::Threads)
+# Create static library
+add_library(acu_full_test STATIC $<TARGET_OBJECTS:acu_full_test_obj>)
 target_include_directories(acu_full_test PUBLIC src)
 target_link_libraries(acu_full_test Threads::Threads) # Create shared library
-add_library(acu_full_test_shared SHARED ${SRC_SOURCES})
+add_library(acu_full_test_shared SHARED $<TARGET_OBJECTS:acu_full_test_obj>)
 target_include_directories(acu_full_test_shared PUBLIC src)
 target_link_libraries(acu_full_test_shared Threads::Threads)
 set_target_properties(acu_full_test_shared PROPERTIES VERSION ${PROJECT_VERSION} SOVERSION ${PROJECT_VERSION_MAJOR}
