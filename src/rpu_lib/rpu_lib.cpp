@@ -20,7 +20,9 @@
 #include <cstdlib>
 #include <endian.h>
 #include <fstream>
+#include <chrono>
 #include <sstream>
+#include <thread>
 
 using hal::platform::listDirectory;
 using hal::platform::pathExists;
@@ -354,22 +356,48 @@ TestOutput RpuTesting::testRpuStartStop()
         // stop (if running)
         if (before == "running") {
             std::ofstream stop(dir + "/state");
-            if (stop) stop << "stop";
+            stop << "stop";
+            if (!stop) {
+                data.push_back("FAIL: writing 'stop' to " + dir + "/state failed");
+                return rpMakeOut(false, data);
+            }
         }
 
         // start
+        bool start_written = false;
         {
             std::ofstream start(dir + "/state");
-            if (start) start << "start";
+            start << "start";
+            start_written = static_cast<bool>(start);
         }
-        const std::string after = rpReadLine(dir + "/state");
+        if (!start_written) {
+            data.push_back("FAIL: writing 'start' to " + dir + "/state failed");
+            return rpMakeOut(false, data);
+        }
+
+        // The start command is asynchronous; poll briefly for the core to reach
+        // 'running'. An 'offline' or absent state is NOT a success (Issues.md M6).
+        std::string after;
+        for (int attempt = 0; attempt < 10; ++attempt) {
+            after = rpReadLine(dir + "/state");
+            if (after == "running") break;
+            std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        }
         data.push_back("  " + inst + ": state after start command -> " + (after.empty() ? "<absent>" : after));
         exercised = true;
 
-        data.push_back((after == "running" || after == "offline")
-            ? "PASS: remoteproc lifecycle command accepted (state=" + after + ")"
-            : "FAIL: unexpected RPU state '" + after + "'");
-        return rpMakeOut(after == "running" || after == "offline" || after.empty(), data);
+        // Restore the original state so the test does not leave the core running
+        // when it was not running before.
+        if (before != "running") {
+            std::ofstream stop(dir + "/state");
+            stop << "stop";
+        }
+
+        const bool ok = (after == "running");
+        data.push_back(ok
+            ? "PASS: remoteproc lifecycle command accepted (state=running)"
+            : "FAIL: RPU did not reach 'running' after start (state='" + (after.empty() ? "<absent>" : after) + "')");
+        return rpMakeOut(ok, data);
     }
 
     if (!exercised) {
