@@ -271,6 +271,21 @@ static void trPrintUsage(const std::string& name)
 }
 
 // ---------------------------------------------------------------------------
+// Exit code helpers
+// ---------------------------------------------------------------------------
+
+// A run is a failure if any result is FAIL / ERROR / TIMEOUT / ABORTED.
+// SKIPPED does not count — an all-skipped run exits 0.
+static bool trHasBadResults(const std::vector<TestResult>& results)
+{
+    for (const auto& t : results) {
+        if (t.output.status != hal::Status::PASS && t.output.status != hal::Status::SKIPPED)
+            return true;
+    }
+    return false;
+}
+
+// ---------------------------------------------------------------------------
 // Wait for a background test to finish (or Ctrl+C)
 // ---------------------------------------------------------------------------
 
@@ -301,11 +316,15 @@ int runTestApp(const std::string& appName, int argc, char* argv[])
     // ---- ONE SHOT ----------------------------------------------------------
     if (mode_str == "one-shot" || mode_str == "SINGLE_SHOT") {
         T tester;
+        bool failed = false;
         std::cout << appName << " [one-shot]\n";
         tester.runTests(TestMode::SINGLE_SHOT,
-                        [](const std::vector<TestResult>& r) { trPrintTable(r); });
+                        [&](const std::vector<TestResult>& r) {
+                            trPrintTable(r);
+                            failed = failed || trHasBadResults(r);
+                        });
         std::cout << appName << " completed.\n";
-        return 0;
+        return failed ? 1 : 0;
     }
 
     // ---- MONITORING (indefinite) -------------------------------------------
@@ -317,18 +336,20 @@ int runTestApp(const std::string& appName, int argc, char* argv[])
         }
         T tester;
         int cycle = 0;
+        bool failed = false;
         std::cout << appName << " [monitoring] interval=" << interval_ms << "ms"
                   << "  Ctrl+C to stop\n";
         std::signal(SIGINT, testRunnerSigHandler);
         tester.runTests(TestMode::MONITORING,
-                        [&cycle](const std::vector<TestResult>& r) {
+                        [&](const std::vector<TestResult>& r) {
                             trPrintCycleHeader(++cycle, "monitoring", true);
                             trPrintTable(r);
+                            failed = failed || trHasBadResults(r);
                         },
                         interval_ms);
         trWaitForCompletion(tester);
         std::cout << "\n" << appName << " monitoring stopped.\n";
-        return 0;
+        return failed ? 1 : 0;
     }
 
     // ---- LONG TERM ---------------------------------------------------------
@@ -347,14 +368,16 @@ int runTestApp(const std::string& appName, int argc, char* argv[])
                   << "ms  duration=" << duration_ms << "ms"
                   << "  Ctrl+C to abort early\n";
         std::signal(SIGINT, testRunnerSigHandler);
+        bool failed = false;
         tester.runLongTerm(interval_ms, duration_ms,
-                           [](const std::vector<TestResult>& r, int cycle) {
+                           [&](const std::vector<TestResult>& r, int cycle) {
                                trPrintCycleHeader(cycle, "long-term", false);
                                trPrintTable(r);
+                               failed = failed || trHasBadResults(r);
                            });
         trWaitForCompletion(tester);
         std::cout << "\n" << appName << " long-term completed.\n";
-        return 0;
+        return failed ? 1 : 0;
     }
 
     // ---- MONITORING TEST ---------------------------------------------------
@@ -373,15 +396,17 @@ int runTestApp(const std::string& appName, int argc, char* argv[])
                   << "ms  duration=" << duration_ms << "ms"
                   << "  Ctrl+C to abort early\n";
         std::signal(SIGINT, testRunnerSigHandler);
+        bool failed = false;
         tester.runMonitoringTest(interval_ms, duration_ms, trZionMonitorItems(),
-                                  [](const MonitoringSnapshot& snap) {
+                                  [&](const MonitoringSnapshot& snap) {
                                       trPrintCycleHeader(snap.cycle, "monitor-test", false);
                                       trPrintMonitorData(snap.monitorData);
                                       trPrintTable(snap.testResults);
+                                      failed = failed || trHasBadResults(snap.testResults);
                                   });
         trWaitForCompletion(tester);
         std::cout << "\n" << appName << " monitor-test completed.\n";
-        return 0;
+        return failed ? 1 : 0;
     }
 
     // ---- EVENT TEST --------------------------------------------------------
@@ -402,29 +427,28 @@ int runTestApp(const std::string& appName, int argc, char* argv[])
         }
         T tester;
         int event_count = 0;
+        bool failed = false;
         std::cout << appName << " [event] poll=" << poll_ms << "ms"
                   << "  criteria='" << criteria.description << "'"
                   << (max_dur_ms > 0 ? "  max=" + std::to_string(max_dur_ms) + "ms" : "  no timeout")
                   << "  Ctrl+C to abort\n";
         std::signal(SIGINT, testRunnerSigHandler);
         tester.runEventTest(poll_ms, criteria,
-                            [&event_count](const std::vector<TestResult>& r) {
+                            [&](const std::vector<TestResult>& r) {
                                 ++event_count;
                                 std::cout << "\n*** EVENT FIRED #" << event_count << " ***\n";
                                 trPrintTable(r);
+                                failed = failed || trHasBadResults(r);
                             },
                             max_dur_ms);
         trWaitForCompletion(tester);
         std::cout << "\n" << appName << " event test completed."
                   << "  Events fired: " << event_count << "\n";
-        return 0;
+        return failed ? 1 : 0;
     }
 
-    // ---- FALLBACK: unknown argument → one-shot with warning ----------------
-    std::cerr << "[WARNING] Unknown mode '" << mode_str << "'. Running one-shot.\n";
+    // ---- FALLBACK: unknown argument → usage error --------------------------
+    std::cerr << "[ERROR] Unknown mode '" << mode_str << "'.\n";
     trPrintUsage(appName);
-    T tester;
-    tester.runTests(TestMode::SINGLE_SHOT,
-                    [](const std::vector<TestResult>& r) { trPrintTable(r); });
-    return 0;
+    return 1;
 }
