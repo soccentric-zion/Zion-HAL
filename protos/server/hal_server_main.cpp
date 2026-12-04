@@ -20,7 +20,10 @@
 #include <grpcpp/grpcpp.h>
 #include <grpcpp/security/server_credentials.h>
 
+#include <pthread.h>
+
 #include <csignal>
+#include <chrono>
 #include <cstdlib>
 #include <fstream>
 #include <iostream>
@@ -29,13 +32,6 @@
 #include <string>
 
 static std::unique_ptr<grpc::Server> g_server;
-
-static void OnSignal(int /*sig*/) {
-    if (g_server) {
-        std::cout << "\n[hal_server] shutting down...\n";
-        g_server->Shutdown();
-    }
-}
 
 // Read a file into a string. Returns empty on error.
 static std::string readFile(const char* path) {
@@ -83,6 +79,19 @@ static std::shared_ptr<grpc::ServerCredentials> buildCredentials() {
 int main(int argc, char* argv[]) {
     const std::string address = (argc > 1) ? argv[1] : "0.0.0.0:50051";
 
+    // Block SIGINT/SIGTERM in this thread before any others are created;
+    // every thread created afterwards inherits the blocked mask, so signals
+    // never interrupt arbitrary code (async-signal-safety). The main thread
+    // consumes them via sigwait() below.
+    sigset_t mask;
+    sigemptyset(&mask);
+    sigaddset(&mask, SIGINT);
+    sigaddset(&mask, SIGTERM);
+    if (pthread_sigmask(SIG_BLOCK, &mask, nullptr) != 0) {
+        std::cerr << "[hal_server] failed to block signals\n";
+        return 1;
+    }
+
     // Build the service with all 35 HAL modules registered.
     auto registry = hal::server::CreateDefaultRegistry();
     hal::server::HalServiceImpl service(std::move(registry));
@@ -102,9 +111,12 @@ int main(int argc, char* argv[]) {
     }
 
     std::cout << "[hal_server] listening on " << address << "\n";
-    std::signal(SIGINT,  OnSignal);
-    std::signal(SIGTERM, OnSignal);
 
+    int sig = 0;
+    sigwait(&mask, &sig);
+    std::cout << "\n[hal_server] signal " << sig << ", shutting down...\n";
+    // Deadline-bounded shutdown so open streams are cancelled, not aborted.
+    g_server->Shutdown(std::chrono::system_clock::now() + std::chrono::seconds(5));
     g_server->Wait();
     return 0;
 }
