@@ -10,9 +10,12 @@
 //   HAL_TLS_KEY    — path to PEM-encoded server private key
 //   HAL_TLS_CA     — path to PEM-encoded CA certificate (enables mutual TLS)
 //
-// When HAL_TLS_CERT and HAL_TLS_KEY are set, the server uses TLS.
+// When HAL_TLS_CERT and HAL_TLS_KEY are both set, the server uses TLS.
 // When HAL_TLS_CA is also set, client certificates are required (mTLS).
-// Without these variables the server falls back to insecure mode (development only).
+// A partial TLS configuration (cert without key or key without cert) is a
+// fatal error, never a silent fallback to insecure.
+// Without TLS variables the server runs insecure on loopback only; listening
+// on a non-loopback address insecurely requires HAL_ALLOW_INSECURE_NETWORK=1.
 
 #include "server/hal_service_impl.h"
 #include "server/module_registry_all.h"
@@ -47,7 +50,11 @@ static std::shared_ptr<grpc::ServerCredentials> buildCredentials() {
     const char* key_path  = std::getenv("HAL_TLS_KEY");
     const char* ca_path   = std::getenv("HAL_TLS_CA");
 
-    if (cert_path && key_path) {
+    if (cert_path || key_path) {
+        if (!cert_path || !key_path) {
+            std::cerr << "[hal_server] ERROR: HAL_TLS_CERT and HAL_TLS_KEY must be set together.\n";
+            std::exit(1);
+        }
         std::string cert = readFile(cert_path);
         std::string key  = readFile(key_path);
         if (cert.empty() || key.empty()) {
@@ -71,13 +78,31 @@ static std::shared_ptr<grpc::ServerCredentials> buildCredentials() {
         return grpc::SslServerCredentials(ssl_opts);
     }
 
-    std::cerr << "[hal_server] WARNING: TLS not configured — running insecure mode. "
-              << "Set HAL_TLS_CERT and HAL_TLS_KEY for production deployments.\n";
+    std::cerr << "[hal_server] WARNING: TLS not configured — running insecure mode "
+                 "(loopback only unless HAL_ALLOW_INSECURE_NETWORK=1).\n";
     return grpc::InsecureServerCredentials();
 }
 
+// True when the listen address binds loopback only.
+static bool isLoopbackAddress(const std::string& address) {
+    auto colon = address.rfind(':');
+    if (colon == std::string::npos) return false;
+    std::string host = address.substr(0, colon);
+    return host == "127.0.0.1" || host == "localhost" || host == "::1" || host == "[::1]";
+}
+
 int main(int argc, char* argv[]) {
-    const std::string address = (argc > 1) ? argv[1] : "0.0.0.0:50051";
+    const std::string address = (argc > 1) ? argv[1] : "127.0.0.1:50051";
+
+    // Insecure listening on a non-loopback address requires explicit opt-in —
+    // anyone who can reach the port could run hardware tests.
+    const bool tls_configured = std::getenv("HAL_TLS_CERT") && std::getenv("HAL_TLS_KEY");
+    if (!tls_configured && !isLoopbackAddress(address) && !std::getenv("HAL_ALLOW_INSECURE_NETWORK")) {
+        std::cerr << "[hal_server] ERROR: refusing insecure listen on non-loopback address "
+                  << address << ". Configure TLS (HAL_TLS_CERT/HAL_TLS_KEY) or set "
+                  << "HAL_ALLOW_INSECURE_NETWORK=1 to override.\n";
+        return 1;
+    }
 
     // Block SIGINT/SIGTERM in this thread before any others are created;
     // every thread created afterwards inherits the blocked mask, so signals
