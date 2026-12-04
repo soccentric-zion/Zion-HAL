@@ -217,6 +217,9 @@ void TestBase::runEventTest(int poll_interval_ms, const EventCriteria& criteria,
 
 void TestBase::stop()
 {
+    // Serialised: Stop() (via the server API) and the stream-cancel path can
+    // call this concurrently; joining the same thread twice is undefined.
+    std::lock_guard<std::mutex> lk(stop_mu_);
     stopped_ = true;
     if (monitoring_thread_.joinable()) {
         monitoring_thread_.join();

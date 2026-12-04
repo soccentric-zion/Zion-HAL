@@ -11,6 +11,7 @@
 #include <cstdint>
 #include <functional>
 #include <map>
+#include <mutex>
 #include <string>
 #include <thread>
 #include <utility>
@@ -243,6 +244,7 @@ class TestBase
     std::atomic<bool> stopped_;
     std::atomic<bool> paused_{false};
     std::thread monitoring_thread_;
+    std::mutex stop_mu_; // serialises stop() — concurrent stop()+cancel would double-join the thread
 };
 
 #endif // TEST_BASE_H
