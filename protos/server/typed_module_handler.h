@@ -196,7 +196,9 @@ class TypedModuleHandler : public IModuleHandler {
                                 const hal::common::CommonConfig& /*common*/,
                                 hal::common::ResultEnvelope*     out) override {
         ConfigProto cfg;
-        TryUnpack(module_config, cfg);
+        if (!TryUnpack(module_config, cfg))
+            return grpc::Status(grpc::StatusCode::INVALID_ARGUMENT,
+                                module_id_ + ": module_config has the wrong type for this module");
 
         HalClass hal_module;
         auto results = RunAndStamp(hal_module, cfg, /*sequence=*/0);
@@ -220,7 +222,9 @@ class TypedModuleHandler : public IModuleHandler {
         const hal::common::CommonConfig&                 common,
         grpc::ServerWriter<hal::common::ResultEnvelope>* writer) override {
         ConfigProto cfg;
-        TryUnpack(module_config, cfg);
+        if (!TryUnpack(module_config, cfg))
+            return grpc::Status(grpc::StatusCode::INVALID_ARGUMENT,
+                                module_id_ + ": module_config has the wrong type for this module");
 
         int      interval_ms = std::max(common.interval_ms(), 100);
         int64_t  dur_ms      = common.run_forever() ? 0LL : common.duration_ms();
@@ -261,7 +265,9 @@ class TypedModuleHandler : public IModuleHandler {
         const hal::common::MonitoringParams&             monitoring,
         grpc::ServerWriter<hal::common::ResultEnvelope>* writer) override {
         ConfigProto cfg;
-        TryUnpack(module_config, cfg);
+        if (!TryUnpack(module_config, cfg))
+            return grpc::Status(grpc::StatusCode::INVALID_ARGUMENT,
+                                module_id_ + ": module_config has the wrong type for this module");
 
         int     interval_ms = std::max(common.interval_ms(), 100);
         int64_t dur_ms      = common.run_forever() ? 0LL : common.duration_ms();
@@ -326,7 +332,9 @@ class TypedModuleHandler : public IModuleHandler {
         const hal::common::EventCondition&               condition,
         grpc::ServerWriter<hal::common::ResultEnvelope>* writer) override {
         ConfigProto cfg;
-        TryUnpack(module_config, cfg);
+        if (!TryUnpack(module_config, cfg))
+            return grpc::Status(grpc::StatusCode::INVALID_ARGUMENT,
+                                module_id_ + ": module_config has the wrong type for this module");
 
         int     poll_ms = std::max(common.poll_interval_ms(), 100);
         int64_t max_ms  = common.run_forever() ? 0LL : common.duration_ms();
@@ -436,9 +444,12 @@ class TypedModuleHandler : public IModuleHandler {
         return results;
     }
 
-    // Unpack google.protobuf.Any → ConfigProto; silently skips if the Any is empty.
-    static void TryUnpack(const google::protobuf::Any& any, ConfigProto& cfg) {
-        if (!any.type_url().empty()) any.UnpackTo(&cfg);
+    // Unpack google.protobuf.Any → ConfigProto. Returns false when a non-empty
+    // Any fails to unpack (e.g. wrong config type for this module). An empty
+    // Any means "no config" and is fine.
+    static bool TryUnpack(const google::protobuf::Any& any, ConfigProto& cfg) {
+        if (any.type_url().empty()) return true;
+        return any.UnpackTo(&cfg);
     }
 
     // Poll until the HAL background thread exits, or the RPC is cancelled.
