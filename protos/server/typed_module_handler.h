@@ -233,7 +233,9 @@ class TypedModuleHandler : public IModuleHandler {
         int64_t  dur_ms      = common.run_forever() ? 0LL : common.duration_ms();
 
         auto hal_module = std::make_shared<HalClass>();
-        StoreActive(hal_module);
+        if (!StoreActive(hal_module))
+            return grpc::Status(grpc::StatusCode::ALREADY_EXISTS,
+                                module_id_ + ": a run is already active for this module");
 
         std::mutex write_mu;
         uint64_t   seq = 0;
@@ -294,7 +296,9 @@ class TypedModuleHandler : public IModuleHandler {
         }
 
         auto hal_module = std::make_shared<HalClass>();
-        StoreActive(hal_module);
+        if (!StoreActive(hal_module))
+            return grpc::Status(grpc::StatusCode::ALREADY_EXISTS,
+                                module_id_ + ": a run is already active for this module");
 
         std::mutex write_mu;
         uint64_t   seq = 0;
@@ -369,7 +373,9 @@ class TypedModuleHandler : public IModuleHandler {
         };
 
         auto hal_module = std::make_shared<HalClass>();
-        StoreActive(hal_module);
+        if (!StoreActive(hal_module))
+            return grpc::Status(grpc::StatusCode::ALREADY_EXISTS,
+                                module_id_ + ": a run is already active for this module");
 
         std::mutex write_mu;
         uint64_t   seq = 0;
@@ -473,9 +479,14 @@ class TypedModuleHandler : public IModuleHandler {
         }
     }
 
-    void StoreActive(std::shared_ptr<::TestBase> module) {
+    // Returns false when a run is already active for this module — the server
+    // tracks one run per module, and a second concurrent stream would
+    // overwrite the pointer, leaving the first run unstoppable via the API.
+    bool StoreActive(std::shared_ptr<::TestBase> module) {
         std::lock_guard<std::mutex> lk(active_mu_);
+        if (active_module_) return false;
         active_module_ = std::move(module);
+        return true;
     }
 
     void ClearActive() {
