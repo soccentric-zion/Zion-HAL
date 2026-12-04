@@ -21,12 +21,15 @@
 #include "server/hal_service_impl.h"
 #include "common.pb.h"
 #include "lib_base.h"
+#include "monitor_items.h"
 
 #include <google/protobuf/duration.pb.h>
 #include <google/protobuf/timestamp.pb.h>
 #include <grpcpp/grpcpp.h>
 
 #include <chrono>
+#include <functional>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -272,11 +275,21 @@ class TypedModuleHandler : public IModuleHandler {
         int     interval_ms = std::max(common.interval_ms(), 100);
         int64_t dur_ms      = common.run_forever() ? 0LL : common.duration_ms();
 
+        // Resolve requested monitor item names to real readers (shared with the
+        // CLI test runner). Unknown names are rejected, not faked.
+        std::map<std::string, std::function<std::string()>> readers;
+        for (const auto& item : zionMonitorItems())
+            readers[item.name] = item.reader;
+
         std::vector<::MonitorItem> monitor_items;
         for (const auto& name : monitoring.monitor_item_names()) {
+            auto it = readers.find(name);
+            if (it == readers.end())
+                return grpc::Status(grpc::StatusCode::INVALID_ARGUMENT,
+                                    "Unknown monitoring item: \"" + name + "\"");
             ::MonitorItem item;
             item.name   = name;
-            item.reader = [name]() -> std::string { return name + ":0"; };
+            item.reader = it->second;
             monitor_items.push_back(std::move(item));
         }
 
