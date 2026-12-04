@@ -100,7 +100,7 @@ TestOutput WatchdogAndResetTesting::testWatchdogTimerFunctionality()
         data.push_back("INFO: Enable via /boot/firmware/config.txt: dtparam=watchdog=on");
         {
             TestOutput _out;
-            _out.status = hal::Status::PASS;
+            _out.status = hal::Status::SKIPPED; // hardware absent — not verified, not failed
             _out.severity = hal::Severity::INFO;
             for (size_t _i = 0; _i < data.size(); ++_i)
                 _out.reason["detail_" + std::to_string(_i)] = data[_i];
@@ -210,7 +210,7 @@ TestOutput WatchdogAndResetTesting::testWatchdogResetGeneration()
         data.push_back("INFO: /dev/watchdog0 not found. Enable via dtparam=watchdog=on");
         {
             TestOutput _out;
-            _out.status = hal::Status::PASS;
+            _out.status = hal::Status::SKIPPED; // hardware absent — not verified, not failed
             _out.severity = hal::Severity::INFO;
             for (size_t _i = 0; _i < data.size(); ++_i)
                 _out.reason["detail_" + std::to_string(_i)] = data[_i];
@@ -260,7 +260,7 @@ TestOutput WatchdogAndResetTesting::testWatchdogInterruptGeneration()
         data.push_back("INFO: /dev/watchdog0 not present.");
         {
             TestOutput _out;
-            _out.status = hal::Status::PASS;
+            _out.status = hal::Status::SKIPPED; // hardware absent — not verified, not failed
             _out.severity = hal::Severity::INFO;
             for (size_t _i = 0; _i < data.size(); ++_i)
                 _out.reason["detail_" + std::to_string(_i)] = data[_i];

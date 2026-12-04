@@ -127,18 +127,20 @@ TestOutput ReliabilityTesting::testPowerCycling()
     data.push_back("[INFO] Boot entries in wtmp: " + bootCount);
 
     std::string panics = relRunCmd("journalctl -k --no-pager 2>/dev/null | grep -c -i 'kernel panic\\|Oops'");
-    data.push_back(panics == "0" ? "[PASS] No kernel panics in journal"
-                                 : "[WARN] Kernel panic count: " + panics);
+    bool panicsOk = (panics == "0" || panics.empty());
+    data.push_back(panicsOk ? "[PASS] No kernel panics in journal"
+                                : "[WARN] Kernel panic count: " + panics);
 
     std::string fsErr = relRunCmd("dmesg 2>/dev/null | grep -c -i 'EXT4-fs error\\|Buffer I/O error'");
-    data.push_back(fsErr == "0" ? "[PASS] No FS errors in dmesg"
+    bool fsErrOk = (fsErr == "0" || fsErr.empty());
+    data.push_back(fsErrOk ? "[PASS] No FS errors in dmesg"
                                 : "[WARN] FS error count: " + fsErr);
 
     data.push_back("[INFO] Physical power-cycle test requires external controller");
     {
         TestOutput _out;
-        _out.status = hal::Status::PASS;
-        _out.severity = hal::Severity::INFO;
+        _out.status = (panicsOk && fsErrOk) ? hal::Status::PASS : hal::Status::FAIL;
+        _out.severity = (panicsOk && fsErrOk) ? hal::Severity::INFO : hal::Severity::ERROR;
         for (size_t _i = 0; _i < data.size(); ++_i)
             _out.reason["detail_" + std::to_string(_i)] = data[_i];
         return _out;
