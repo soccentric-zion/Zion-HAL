@@ -290,6 +290,12 @@ TestOutput FpgaFabricTesting::testPlGpioControllerPresence()
     std::vector<std::string> data;
     data.push_back("GPIO controller availability (PS zynqmp-gpio + PL axi_gpio)");
 
+    // Only a ZynqMP can have this controller; elsewhere (CI, QEMU) there is nothing to check.
+    if (ffRead("/proc/device-tree/compatible").find("xlnx,zynqmp") == std::string::npos) {
+        data.push_back("INFO: not running on a ZynqMP; GPIO controller probe skipped.");
+        return ffSkip(data);
+    }
+
     bool sawZynqmp = false, sawAxi = false;
     for (const auto& chip : hal::platform::listDirectory("/sys/bus/gpio/devices")) {
         if (chip.find("zynqmp-gpio") != std::string::npos) sawZynqmp = true;
