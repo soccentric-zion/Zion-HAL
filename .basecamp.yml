@@ -9,4 +9,7 @@ stages:
   - name: build
     run: make build
   - name: test
+    run: make docker-test-host
+  - name: hardware-test
     run: make test
+    allow_failure: true

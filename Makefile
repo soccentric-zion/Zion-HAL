@@ -255,3 +255,9 @@ help: ## Show this help
 	@printf '\n'
 	@awk 'BEGIN {FS = ":.*?## "} /^[a-zA-Z0-9_.\/-]+:.*?## / { printf "    \033[36m%-24s\033[0m %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
 	@printf '\n'
+
+# Suites that probe real KV260/carrier hardware; they cannot pass on a build host.
+HW_TESTS := gpu|cpu|deep_learning_accelerator|vision_accelerator|storage|video_encode_decode|pcie|usb|audio_interfaces|thermal_management|clock_and_timing|external_connector|mcu_interface|ethernet_switch|gnss|imu|serializer_deserializer|environmental|software_interface|functional_safety|system_integration|debug_and_development_interfaces|sense_hat|camera_module3|poe_hat
+
+docker-test-host: docker-build ## Run the CTest suites that need no target hardware
+	$(DOCKER_RUN) "cd $(DOCKER_CROSS_BUILD_DIR) && ctest --output-on-failure -j$(JOBS) -E '^test_($(HW_TESTS))\$$'"
