@@ -2,7 +2,7 @@
  * @file uio_axil_backend.h
  * @brief Live AXI-Lite register access through a /dev/uio device (kernel UIO)
  * @author sandesh ghimire
- * @copyright (C) Soccentric LLC
+ * @copyright (C) SOCCENTRIC LLC
  *
  * A UIO device backed by the PL (uio_pdrv_genirq bound to a fabric IP with a
  * reg window) exposes a contiguous register window through

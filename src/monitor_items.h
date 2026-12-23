@@ -1,7 +1,7 @@
 /**
  * @file monitor_items.h
  * @brief Shared Zynq UltraScale+ MPSoC sysfs hardware monitor items.
- * @copyright (C) Soccentric LLC
+ * @copyright (C) SOCCENTRIC LLC
  *
  * Used by both the CLI test runner (test_runner.h) and the gRPC server
  * (typed_module_handler.h) so monitoring mode reports real values.

@@ -3,7 +3,7 @@
  * @brief Implementation file for CameraInterfacesTesting class
  *        Target platform: Zynq UltraScale+ MPSoC (Zynq PS + PL fabric)
  * @author sandesh ghimire
- * @copyright (C) Soccentric LLC */
+ * @copyright (C) SOCCENTRIC LLC */
 
 #include "camera_interfaces_lib.h"
 #include "../platform_zynq.h"

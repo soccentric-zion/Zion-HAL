@@ -4,7 +4,7 @@
  *        Tests the LPDDR4X-4267 64-bit memory subsystem.
  *        Zion platform ships with 4 GB or 8 GB; there is no 64 GB variant.
  * @author sandesh ghimire
- * @copyright (C) Soccentric LLC */
+ * @copyright (C) SOCCENTRIC LLC */
 
 #include "system_memory_lib.h"
 #include "../platform_zynq.h"

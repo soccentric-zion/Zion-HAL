@@ -2,7 +2,7 @@
  * @file platform_kv260.h
  * @brief AMD/Xilinx Kria KV260 Vision AI Starter Kit platform constants (K26 SOM + KV260 carrier)
  * @author sandesh ghimire
- * @copyright (C) Soccentric LLC
+ * @copyright (C) SOCCENTRIC LLC
  *
  * Target hardware:
  *   - SOM:  K26 (XCK26), Zynq UltraScale+ MPSoC EV-class:

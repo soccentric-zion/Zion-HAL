@@ -2,7 +2,7 @@
  * @file rpu_lib.h
  * @brief Header file for RpuTesting class — RPU (dual Cortex-R5F) management
  * @author sandesh ghimire
- * @copyright (C) Soccentric LLC
+ * @copyright (C) SOCCENTRIC LLC
  *
  * Validates the Zynq UltraScale+ MPSoC RPU domain on the KV260/K26:
  *  - remoteproc sysfs (boot state, firmware, coredump) of the R5F cores

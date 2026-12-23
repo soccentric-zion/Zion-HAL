@@ -2,7 +2,7 @@
  * @file uio_axil_backend.cpp
  * @brief Live AXI-Lite register access through a /dev/uio device (kernel UIO)
  * @author sandesh ghimire
- * @copyright (C) Soccentric LLC
+ * @copyright (C) SOCCENTRIC LLC
  *
  * Map geometry comes from /sys/class/uio/uioN/maps/map0/size (hex, e.g.
  * "0x1000"). The device node is mmapped at file offset 0 — the generic-UIO

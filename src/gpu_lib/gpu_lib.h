@@ -2,7 +2,7 @@
  * @file gpu_lib.h
  * @brief Header file for GpuTesting class
  * @author sandesh ghimire
- * @copyright (C) Soccentric LLC */
+ * @copyright (C) SOCCENTRIC LLC */
 #ifndef GPUTESTING_H
 #define GPUTESTING_H
 

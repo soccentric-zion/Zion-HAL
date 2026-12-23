@@ -3,7 +3,7 @@
  * @file clock_and_timing_lib.h
  * @brief Header file for ClockAndTimingTesting class
  * @author sandesh ghimire
- * @copyright (C) Soccentric LLC */
+ * @copyright (C) SOCCENTRIC LLC */
 #ifndef CLOCKANDTIMINGTESTING_H
 #define CLOCKANDTIMINGTESTING_H
 #include "lib_base.h"

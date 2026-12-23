@@ -3,7 +3,7 @@
  * @file communication_interface_lib.h
  * @brief Header file for CommunicationInterfaceTesting class
  * @author sandesh ghimire
- * @copyright (C) Soccentric LLC */
+ * @copyright (C) SOCCENTRIC LLC */
 #ifndef COMMUNICATIONINTERFACETESTING_H
 #define COMMUNICATIONINTERFACETESTING_H
 #include "lib_base.h"

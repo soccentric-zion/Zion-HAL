@@ -2,7 +2,7 @@
  * @file board_detect.cpp
  * @brief Implementation file for runtime board/platform identification — Zion HAL
  * @author sandesh ghimire
- * @copyright (C) Soccentric LLC */
+ * @copyright (C) SOCCENTRIC LLC */
 
 #include "board_detect.h"
 

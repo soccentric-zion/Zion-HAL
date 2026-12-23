@@ -4,7 +4,7 @@
  *        Zion platform security: ARMv8.2 crypto extensions, BoringSSL/OpenSSL, OTP fuses,
  *        hardware RNG (/dev/hwrng), no onboard TPM by default.
  * @author sandesh ghimire
- * @copyright (C) Soccentric LLC */
+ * @copyright (C) SOCCENTRIC LLC */
 
 #include "security_features_lib.h"
 #include "../platform_zynq.h"

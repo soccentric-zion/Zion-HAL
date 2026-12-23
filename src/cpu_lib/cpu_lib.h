@@ -2,7 +2,7 @@
  * @file cpu_lib.h
  * @brief Header file for CpuTesting class
  * @author sandesh ghimire
- * @copyright (C) Soccentric LLC */
+ * @copyright (C) SOCCENTRIC LLC */
 #ifndef CPUTESTING_H
 #define CPUTESTING_H
 

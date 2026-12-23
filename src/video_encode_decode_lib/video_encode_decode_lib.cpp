@@ -2,7 +2,7 @@
  * @file video_encode_decode_lib.cpp
  * @brief Implementation file for VideoEncodeDecodeTesting class – Zynq UltraScale+ MPSoC
  * @author sandesh ghimire
- * @copyright (C) Soccentric LLC *
+ * @copyright (C) SOCCENTRIC LLC *
  * Zion platform video codec hardware specifications (Zynq PS VPU / PL fabric):
  *   zynq-codec (V4L2 M2M firmware codec via VPU):
  *     - H.264 encode up to 1920×1080 @ 60 fps

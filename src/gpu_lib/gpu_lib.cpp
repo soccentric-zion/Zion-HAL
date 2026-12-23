@@ -2,7 +2,7 @@
  * @file gpu_lib.cpp
  * @brief Implementation file for GpuTesting class – Zynq UltraScale+ MPSoC (VideoCore VII)
  * @author sandesh ghimire
- * @copyright (C) Soccentric LLC *
+ * @copyright (C) SOCCENTRIC LLC *
  * Zynq UltraScale+ MPSoC GPU — Broadcom VideoCore VII specifications:
  *   Architecture   : VideoCore VII (V3D 7.x)
  *   Shader cores   : 12 quad-cores  (48 unified shader units)

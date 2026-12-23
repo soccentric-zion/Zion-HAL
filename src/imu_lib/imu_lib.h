@@ -3,7 +3,7 @@
  * @file imu_lib.h
  * @brief Header file for ImuTesting class
  * @author sandesh ghimire
- * @copyright (C) Soccentric LLC */
+ * @copyright (C) SOCCENTRIC LLC */
 #ifndef IMUTESTING_H
 #define IMUTESTING_H
 #include "lib_base.h"

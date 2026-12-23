@@ -2,7 +2,7 @@
  * @file platform.h
  * @brief Compile-time platform target selection for the Zion HAL
  * @author sandesh ghimire
- * @copyright (C) Soccentric LLC
+ * @copyright (C) SOCCENTRIC LLC
  *
  * Selects the concrete platform constants header at compile time and exposes a
  * single canonical HAL_TARGET_NAME string for diagnostics. Available targets:

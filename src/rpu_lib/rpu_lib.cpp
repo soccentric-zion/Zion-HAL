@@ -2,7 +2,7 @@
  * @file rpu_lib.cpp
  * @brief Implementation file for RpuTesting class — RPU (dual Cortex-R5F) management
  * @author sandesh ghimire
- * @copyright (C) Soccentric LLC
+ * @copyright (C) SOCCENTRIC LLC
  *
  * On the Kria KV260 the RPU (two Cortex-R5F cores at ~600 MHz) is presented by
  * the Linux kernel through the remoteproc framework:

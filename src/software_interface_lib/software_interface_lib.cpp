@@ -6,7 +6,7 @@
  *        NVIDIA-specific and not present on Zion platform; those tests document the
  *        equivalent Zion platform accelerator stack (VideoCore VII / libcamera / MMAL).
  * @author sandesh ghimire
- * @copyright (C) Soccentric LLC */
+ * @copyright (C) SOCCENTRIC LLC */
 
 #include "software_interface_lib.h"
 #include "../platform_zynq.h"

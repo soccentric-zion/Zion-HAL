@@ -2,7 +2,7 @@
  * @file fpga_fabric_lib.h
  * @brief Header file for FpgaFabricTesting class — FPGA (PL) fabric management and validation
  * @author sandesh ghimire
- * @copyright (C) Soccentric LLC
+ * @copyright (C) SOCCENTRIC LLC
  *
  * Covers the PL half of the Zynq UltraScale+ MPSoC on the Kria KV260:
  *  - Linux fpga_manager sysfs (bitstream state, flags, region name)

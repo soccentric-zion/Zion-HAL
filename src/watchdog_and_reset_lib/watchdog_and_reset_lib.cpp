@@ -4,7 +4,7 @@
  *        Zion platform watchdog: PL fabric hardware watchdog, exposed as /dev/watchdog0.
  *        Reset reason available via vcgencmd get_throttled and dmesg.
  * @author sandesh ghimire
- * @copyright (C) Soccentric LLC */
+ * @copyright (C) SOCCENTRIC LLC */
 
 #include "watchdog_and_reset_lib.h"
 #include "../platform_zynq.h"

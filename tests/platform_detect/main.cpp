@@ -2,7 +2,7 @@
  * @file main.cpp
  * @brief Unit + runtime tests for the hal_platform board-detection library
  * @author sandesh ghimire
- * @copyright (C) Soccentric LLC
+ * @copyright (C) SOCCENTRIC LLC
  *
  * Pure-classifier tests run everywhere (no hardware needed); the runtime probe
  * section reports the board this binary is actually executing on.

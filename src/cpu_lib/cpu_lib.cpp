@@ -3,7 +3,7 @@
  * @brief Implementation file for CpuTesting class — Zynq UltraScale+ MPSoC (Zynq PS)
  * @details Tests the quad-core Cortex-A76 CPU running at up to 2.4 GHz.
  * @author sandesh ghimire
- * @copyright (C) Soccentric LLC */
+ * @copyright (C) SOCCENTRIC LLC */
 
 #include "cpu_lib.h"
 #include "../platform_zynq.h"

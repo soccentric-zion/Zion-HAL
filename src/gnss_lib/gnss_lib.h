@@ -3,7 +3,7 @@
  * @file gnss_lib.h
  * @brief Header file for GnssTesting class
  * @author sandesh ghimire
- * @copyright (C) Soccentric LLC */
+ * @copyright (C) SOCCENTRIC LLC */
 #ifndef GNSSTESTING_H
 #define GNSSTESTING_H
 #include "lib_base.h"

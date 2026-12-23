@@ -4,7 +4,7 @@
  *        Tests the SD card (mmcblk0) and optional NVMe SSD (nvme0n1)
  *        attached via the PCIe Gen 3 x1 M.2 slot.
  * @author sandesh ghimire
- * @copyright (C) Soccentric LLC */
+ * @copyright (C) SOCCENTRIC LLC */
 
 #include "storage_lib.h"
 #include "../platform_zynq.h"

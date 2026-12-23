@@ -9,7 +9,7 @@
  *        All mathematical correctness tests (convolution, BN, activation, …)
  *        run in software on the Cortex-A76 CPU.
  * @author sandesh ghimire
- * @copyright (C) Soccentric LLC */
+ * @copyright (C) SOCCENTRIC LLC */
 
 #include "deep_learning_accelerator_lib.h"
 #include "../platform_zynq.h"

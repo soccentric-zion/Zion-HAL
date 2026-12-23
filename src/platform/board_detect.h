@@ -5,7 +5,7 @@
  * @file board_detect.h
  * @brief Runtime board/platform identification for the Zion HAL
  * @author sandesh ghimire
- * @copyright (C) Soccentric LLC
+ * @copyright (C) SOCCENTRIC LLC
  *
  * Identifies the physical board from the device-tree model/compatible strings,
  * cross-checked with /proc/cpuinfo, so every HAL module can report which

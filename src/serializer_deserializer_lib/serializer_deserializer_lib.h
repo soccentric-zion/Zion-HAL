@@ -3,7 +3,7 @@
  * @file serializer_deserializer_lib.h
  * @brief Header file for SerializerDeserializerTesting class
  * @author sandesh ghimire
- * @copyright (C) Soccentric LLC */
+ * @copyright (C) SOCCENTRIC LLC */
 #ifndef SERIALIZERDESERIALIZERTESTING_H
 #define SERIALIZERDESERIALIZERTESTING_H
 #include "lib_base.h"

@@ -2,7 +2,7 @@
  * @file gpio_lib.cpp
  * @brief Implementation file for GpioTesting class
  * @author sandesh ghimire
- * @copyright (C) Soccentric LLC */
+ * @copyright (C) SOCCENTRIC LLC */
 
 #include "gpio_lib.h"
 #include "../platform_zynq.h"

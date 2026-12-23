@@ -4,7 +4,7 @@
  * @details Provides real hardware tests for debug and development interfaces
  *          on the Zynq UltraScale+ MPSoC platform (Cortex-A78AE, Orin SoC).
  * @author sandesh ghimire
- * @copyright (C) Soccentric LLC */
+ * @copyright (C) SOCCENTRIC LLC */
 
 #include "debug_and_development_interfaces.h"
 #include "../platform_zynq.h"

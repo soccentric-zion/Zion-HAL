@@ -2,7 +2,7 @@
  * @file lib_base.h
  * @brief Base class for all testing classes
  * @author sandesh ghimire
- * @copyright (C) Soccentric LLC */
+ * @copyright (C) SOCCENTRIC LLC */
 #ifndef TEST_BASE_H
 #define TEST_BASE_H
 

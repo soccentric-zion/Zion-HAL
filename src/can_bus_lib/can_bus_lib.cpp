@@ -2,7 +2,7 @@
  * @file can_bus_lib.cpp
  * @brief Implementation file for CanBusTesting class — PS CAN 2.0B via SocketCAN
  * @author sandesh ghimire
- * @copyright (C) Soccentric LLC
+ * @copyright (C) SOCCENTRIC LLC
  *
  * The Zynq UltraScale+ MPSoC PS provides two CAN 2.0B controllers; on KV260
  * they surface as SocketCAN interfaces (can0/can1) once the "can" driver and a

@@ -3,7 +3,7 @@
  * @file usb_lib.h
  * @brief Header file for UsbTesting class
  * @author sandesh ghimire
- * @copyright (C) Soccentric LLC */
+ * @copyright (C) SOCCENTRIC LLC */
 #ifndef USBTESTING_H
 #define USBTESTING_H
 #include "lib_base.h"

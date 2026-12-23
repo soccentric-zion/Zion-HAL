@@ -2,7 +2,7 @@
  * @file pcie_lib.cpp
  * @brief Implementation file for PcieTesting class
  * @author sandesh ghimire
- * @copyright (C) Soccentric LLC */
+ * @copyright (C) SOCCENTRIC LLC */
 
 #include "pcie_lib.h"
 #include "../platform_zynq.h"

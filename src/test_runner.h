@@ -2,7 +2,7 @@
  * @file test_runner.h
  * @brief Generic CLI-driven test runner template for all HAL test executables
  * @author sandesh ghimire
- * @copyright (C) Soccentric LLC *
+ * @copyright (C) SOCCENTRIC LLC *
  * Provides runTestApp<T>() — a single template function that implements all four
  * test modes via command-line arguments.  Each test binary's main.cpp reduces to:
  *

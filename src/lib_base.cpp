@@ -2,7 +2,7 @@
  * @file lib_base.cpp
  * @brief Implementation of TestBase class
  * @author sandesh ghimire
- * @copyright (C) Soccentric LLC */
+ * @copyright (C) SOCCENTRIC LLC */
 
 #include "lib_base.h"
 #include "platform_zynq.h"

@@ -2,7 +2,7 @@
  * @file pcie_lib.h
  * @brief Header file for PcieTesting class
  * @author sandesh ghimire
- * @copyright (C) Soccentric LLC */
+ * @copyright (C) SOCCENTRIC LLC */
 #ifndef PCIETESTING_H
 #define PCIETESTING_H
 #include "lib_base.h"

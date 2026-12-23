@@ -3,7 +3,7 @@
  * @brief Implementation file for FpgaFabricTesting class — FPGA (PL) fabric
  *        validation for the AMD Kria KV260 (Zynq UltraScale+ MPSoC) and Zion carrier.
  * @author sandesh ghimire
- * @copyright (C) Soccentric LLC
+ * @copyright (C) SOCCENTRIC LLC
  *
  * All tests are read-only. Bitstream loading mutates live fabric state and is
  * intentionally not automated here — use xmutil/dfx-mgr on the target and then
