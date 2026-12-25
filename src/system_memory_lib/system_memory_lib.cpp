@@ -127,7 +127,6 @@ TestOutput SystemMemoryTesting::testAll64gbMemoryAccessibility()
     bool passed = true;
 
     data.push_back("Platform: " + std::string(PLATFORM_NAME) + " — DDR4");
-    data.push_back("NOTE: Zion platform ships with 4 GB or 8 GB RAM (not 64 GB).");
 
     struct sysinfo si{};
     sysinfo(&si);
@@ -348,7 +347,6 @@ TestOutput SystemMemoryTesting::testSequentialReadwritePerformance()
     std::vector<std::string> data;
     bool passed = true;
 
-    data.push_back("Sequential memory read/write performance (256 MB buffer)");
 
     const size_t BUF = 256 * 1024 * 1024;
 
@@ -400,7 +398,6 @@ TestOutput SystemMemoryTesting::testRandomReadwritePerformance()
     std::vector<std::string> data;
     bool passed = true;
 
-    data.push_back("Random memory access performance (64 MB, pointer-chasing)");
 
     double latNs = measureMemLatencyNs(64 * 1024 * 1024, 500000);
     hal::report(metrics, "latency_ns", static_cast<double>(latNs));
@@ -658,7 +655,6 @@ TestOutput SystemMemoryTesting::testConcurrentMemoryAccessPatterns()
     std::vector<std::string> data;
     bool passed = true;
 
-    data.push_back("Concurrent memory access (4 threads × 64 MB each)");
 
     const int THREADS = 4; // Zion platform has 4 cores
     const size_t PER_THREAD = 64 * 1024 * 1024;
