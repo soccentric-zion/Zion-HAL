@@ -82,7 +82,8 @@ TestOutput ReliabilityTesting::testBurninTesting()
     const double tempC = hal::zynq::dieTemperatureC();
     return hal::zynq::verdict(tempC < static_cast<double>(ZYNQ_THERMAL_THROTTLE_C),
         {"Die temperature after stress: " + std::to_string(tempC) + " °C",
-         "Full burn-in (hours) requires a dedicated test fixture."});
+         "Full burn-in (hours) requires a dedicated test fixture."},
+        {{"temperature_c", tempC}});
 }
 
 /**
