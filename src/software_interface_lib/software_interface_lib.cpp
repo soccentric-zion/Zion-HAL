@@ -4,11 +4,12 @@
  *        Verifies kernel boot, driver loading, systemd services, V4L2/ALSA
  *        multimedia frameworks, and sensor subsystem.  CUDA/cuDNN/TensorRT are
  *        NVIDIA-specific and not present on Zion platform; those tests document the
- *        equivalent Zion platform accelerator stack (VideoCore VII / libcamera / MMAL).
+ *        equivalent Zion platform accelerator stack (Mali-400 / V4L2).
  * @author sandesh ghimire
  * @copyright (C) SOCCENTRIC LLC */
 
 #include "software_interface_lib.h"
+#include "platform/zynq_board.h"
 #include "../platform_zynq.h"
 
 #include <array>
@@ -75,7 +76,7 @@ SoftwareInterfaceTesting::~SoftwareInterfaceTesting()
 /**
  * @brief Verify that the Linux kernel booted successfully on Zion platform.
  * @details Reads /proc/version for kernel identification, checks uptime > 0,
- *          and reads /boot/firmware/config.txt (Zion platform firmware config) for
+ *          and reads the device tree for
  *          key boot parameters.
  */
 TestOutput SoftwareInterfaceTesting::testLinuxKernelBoot()
@@ -107,20 +108,6 @@ TestOutput SoftwareInterfaceTesting::testLinuxKernelBoot()
         data.push_back("[PASS] Uptime: " + std::to_string(static_cast<int>(uptime)) + "s");
     }
 
-    // Zion platform firmware config
-    const std::string cfgPath = "/boot/firmware/config.txt";
-    if (swPathExists(cfgPath))
-    {
-        data.push_back("[PASS] Zion platform firmware config found: " + cfgPath);
-        // Check for arm_64bit or dtoverlay entries
-        std::string grep = swRunCmd("grep -c 'arm_64bit\\|dtoverlay\\|dtparam' " + cfgPath + " 2>/dev/null");
-        data.push_back("[INFO] config.txt relevant lines: " + grep);
-    }
-    else
-    {
-        data.push_back("[INFO] /boot/firmware/config.txt not found (may be mounted elsewhere)");
-    }
-
     // Zynq PS platform device tree
     std::string dtModel = swReadFile("/proc/device-tree/model");
     if (!dtModel.empty())
@@ -141,7 +128,7 @@ TestOutput SoftwareInterfaceTesting::testLinuxKernelBoot()
 /**
  * @brief Verify Zion platform-specific kernel drivers are loaded.
  * @details Checks /proc/modules (or lsmod) for key Zion platform drivers:
- *          zynq_ps, plio (south-bridge), v3d (GPU), zynq_dma, nvme, xhci_hcd.
+ *          mali, macb, xhci_hcd, cadence_wdt, cfg80211.
  */
 TestOutput SoftwareInterfaceTesting::testDeviceDriverLoading()
 {
@@ -149,13 +136,11 @@ TestOutput SoftwareInterfaceTesting::testDeviceDriverLoading()
     data.push_back("=== Zion platform Device Driver Loading ===");
 
     static const std::vector<std::pair<std::string, std::string>> drivers = {
-        {"v3d",           "VideoCore VII GPU"},
-        {"nvme",          "NVMe/PCIe storage"},
+        {"mali",          "Mali-400 GPU"},
+        {"macb",          "Cadence GEM Ethernet"},
         {"xhci_hcd",      "USB3 xHCI host"},
-        {"zynq_dma",   "DMA engine"},
-        {"snd_zynq",   "zynq_ps ALSA audio"},
+        {"cadence_wdt",   "PS watchdog"},
         {"cfg80211",      "WiFi (optional)"},
-        {"gpio_xilinx",   "Zynq GPIO driver"},
     };
 
     bool anyLoaded = false;
@@ -255,7 +240,7 @@ TestOutput SoftwareInterfaceTesting::testSystemServiceStartup()
 
 /**
  * @brief Verify user-space application frameworks on Zion platform.
- * @details Checks presence of libcamera (Zion platform camera stack), GStreamer
+ * @details Checks presence of GStreamer
  *          (multimedia pipeline), and Python3 (scripting framework).
  *          Reports library versions where available.
  */
@@ -264,12 +249,6 @@ TestOutput SoftwareInterfaceTesting::testApplicationFramework()
     std::vector<std::string> data;
     data.push_back("=== Application Framework (Zion platform) ===");
 
-    // libcamera
-    std::string lcVer = swRunCmd("libcamera-hello --version 2>&1 | head -1");
-    if (!lcVer.empty() && lcVer.find("not found") == std::string::npos)
-        data.push_back("[PASS] libcamera: " + lcVer);
-    else
-        data.push_back("[INFO] libcamera-hello not found (camera stack may be absent)");
 
     // GStreamer
     std::string gstVer = swRunCmd("gst-launch-1.0 --version 2>&1 | head -1");
@@ -286,11 +265,6 @@ TestOutput SoftwareInterfaceTesting::testApplicationFramework()
         data.push_back("[INFO] python3 not found");
 
     // Zynq user-land tools
-    std::string vcPath = swRunCmd("which vcgencmd 2>/dev/null");
-    if (!vcPath.empty())
-        data.push_back("[PASS] vcgencmd available: " + vcPath);
-    else
-        data.push_back("[INFO] vcgencmd not found (rpi-userland not installed)");
 
     {
         TestOutput _out;
@@ -345,42 +319,11 @@ TestOutput SoftwareInterfaceTesting::testMultiuserSupport()
 /**
  * @brief Test CUDA runtime availability on Zion platform.
  * @details Zion platform does NOT have an NVIDIA GPU and therefore has no CUDA runtime.
- *          This test documents the Zion platform equivalent — VideoCore VII OpenCL/GLES
- *          — and checks for v3d driver and mesa OpenCL.
+ *          This test documents the Zion platform equivalent — Mali-400 OpenGL ES.
  */
 TestOutput SoftwareInterfaceTesting::testCudaRuntime()
 {
-    std::vector<std::string> data;
-    data.push_back("=== GPU Compute Runtime (Zion platform — no CUDA) ===");
-    data.push_back("[INFO] Zion platform Zynq PS uses VideoCore VII GPU, not NVIDIA — CUDA is N/A");
-
-    // Check v3d driver (VideoCore VII)
-    bool v3dLoaded = swPathExists("/sys/module/v3d") ||
-                     swRunCmd("grep -c '^v3d ' /proc/modules 2>/dev/null") == "1";
-    data.push_back(v3dLoaded ? "[PASS] v3d (VideoCore VII) driver loaded" : "[WARN] v3d driver not found");
-
-    // Check for Mesa OpenCL / clinfo
-    std::string clInfo = swRunCmd("clinfo 2>/dev/null | grep -m1 'Platform Name'");
-    if (!clInfo.empty())
-        data.push_back("[PASS] OpenCL platform: " + clInfo);
-    else
-        data.push_back("[INFO] clinfo not available or no OpenCL platforms");
-
-    // Check for OpenGL ES via glxinfo / eglinfo
-    std::string eglVer = swRunCmd("eglinfo 2>/dev/null | grep -m1 'EGL version'");
-    if (!eglVer.empty())
-        data.push_back("[PASS] EGL: " + eglVer);
-    else
-        data.push_back("[INFO] eglinfo not found (mesa-utils may not be installed)");
-
-    {
-        TestOutput _out;
-        _out.status = v3dLoaded ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = v3dLoaded ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("Mali-400 has no compute API (no OpenCL or CUDA)");
 }
 
 /**
@@ -425,76 +368,21 @@ TestOutput SoftwareInterfaceTesting::testCudnnLibrary()
 
 /**
  * @brief Test TensorRT inference on Zion platform.
- * @details TensorRT is NVIDIA-specific.  Zion platform equivalent is Hailo-8 HAT (optional)
+ * @details TensorRT is NVIDIA-specific.  Zion platform equivalent is a DPU in the PL
  *          or software inference via TFLite + XNNPACK / ONNX Runtime ARM NEON.
  */
 TestOutput SoftwareInterfaceTesting::testTensorrtInference()
 {
-    std::vector<std::string> data;
-    data.push_back("=== Inference Runtime (Zion platform — no TensorRT) ===");
-    data.push_back("[INFO] TensorRT is NVIDIA-specific; Zion platform uses TFLite/ONNX + optional Hailo-8 HAT");
-
-    // Check for Hailo device
-    bool hailoPresent = swPathExists("/dev/hailo0");
-    data.push_back(hailoPresent ? "[PASS] Hailo-8 AI HAT device /dev/hailo0 found"
-                                : "[INFO] No Hailo-8 HAT (/dev/hailo0 absent)");
-
-    // ONNX Runtime NEON-optimised
-    std::string ortEp = swRunCmd("python3 -c \"import onnxruntime as rt; print(rt.get_available_providers())\" 2>/dev/null");
-    if (!ortEp.empty())
-        data.push_back("[PASS] ONNX Runtime providers: " + ortEp);
-
-    // ARM NEON availability
-    bool neon = swRunCmd("grep -c 'asimd' /proc/cpuinfo 2>/dev/null") != "0";
-    data.push_back(neon ? "[PASS] ARM NEON/ASIMD available for XNNPACK acceleration"
-                        : "[WARN] NEON/ASIMD not detected in /proc/cpuinfo");
-
-    {
-        TestOutput _out;
-        _out.status = hal::Status::PASS;
-        _out.severity = hal::Severity::INFO;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("TensorRT is NVIDIA only; inference here needs a DPU in the PL and Vitis AI");
 }
 
 /**
  * @brief Test VPI (NVIDIA Vision Programming Interface) on Zion platform.
- * @details VPI is NVIDIA-specific.  Zion platform equivalent is libcamera IPA
- *          + OpenCV + ISP pipeline via Unicam.
+ * @details VPI is NVIDIA-specific.  Zion platform equivalent is V4L2 and OpenCV.
  */
 TestOutput SoftwareInterfaceTesting::testVpi()
 {
-    std::vector<std::string> data;
-    data.push_back("=== Vision Processing Interface (Zion platform — no NVIDIA VPI) ===");
-    data.push_back("[INFO] NVIDIA VPI not applicable; Zion platform uses libcamera + ISP + V4L2");
-
-    // Check for libcamera IPA
-    bool ipaPresent = swPathExists("/usr/lib/libcamera") ||
-                      swPathExists("/usr/lib/aarch64-linux-gnu/libcamera");
-    data.push_back(ipaPresent ? "[PASS] libcamera library directory found"
-                              : "[INFO] libcamera library dir not found");
-
-    // OpenCV
-    std::string cvVer = swRunCmd("python3 -c 'import cv2; print(cv2.__version__)' 2>/dev/null");
-    if (!cvVer.empty())
-        data.push_back("[PASS] OpenCV: " + cvVer);
-    else
-        data.push_back("[INFO] OpenCV python binding not installed");
-
-    // V4L2 devices
-    std::string v4l2Count = swRunCmd("ls /dev/video* 2>/dev/null | wc -l");
-    data.push_back("[INFO] V4L2 video devices: " + v4l2Count);
-
-    {
-        TestOutput _out;
-        _out.status = hal::Status::PASS;
-        _out.severity = hal::Severity::INFO;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("VPI is NVIDIA only; there is no equivalent on the Zynq UltraScale+");
 }
 
 /**
@@ -558,7 +446,7 @@ TestOutput SoftwareInterfaceTesting::testSensorDriverFramework()
     std::string iioCount = swRunCmd("ls /sys/bus/iio/devices/ 2>/dev/null | wc -l");
     data.push_back("[INFO] IIO devices: " + iioCount);
 
-    // hwmon sensors (Zynq PS thermal + MXL7704 PMIC)
+    // hwmon sensors (AMS sysmon and INA260)
     std::string hwmonCount = swRunCmd("ls /sys/class/hwmon/ 2>/dev/null | wc -l");
     data.push_back("[INFO] hwmon devices: " + hwmonCount);
     if (std::stoi(hwmonCount.empty() ? "0" : hwmonCount) > 0)
