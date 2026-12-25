@@ -22,3 +22,5 @@ add_metrics_check(pcie pcie_lib pcie_lib pcie_lib.h PcieTesting
     testMultiplePcieDeviceEnumeration:device_count)
 add_metrics_check(clock_and_timing clock_and_timing_lib clock_and_timing_lib clock_and_timing_lib.h ClockAndTimingTesting
     testSystemClockAccuracy:measured_interval_ms testClockJitterMeasurements:interval_mean_ns,jitter_ns)
+add_metrics_check(communication_interface communication_interface_lib communication_interface_lib communication_interface_lib.h CommunicationInterfaceTesting
+    testAllI2cBuses:i2c_bus_count)

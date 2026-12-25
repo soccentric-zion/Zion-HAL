@@ -133,6 +133,7 @@ CommunicationInterfaceTesting::~CommunicationInterfaceTesting()
  */
 TestOutput CommunicationInterfaceTesting::testAllUartPortsFunctionality()
 {
+    hal::Metrics metrics;
     std::vector<std::string> data;
     data.push_back("=== UART Port Functionality (Zion platform) ===");
 
@@ -147,6 +148,7 @@ TestOutput CommunicationInterfaceTesting::testAllUartPortsFunctionality()
         // Pass with warning – hardware may simply not have external UARTs wired up
         {
             TestOutput _out;
+            _out.metrics = metrics;
             _out.status = hal::Status::PASS;
             _out.severity = hal::Severity::INFO;
             for (size_t _i = 0; _i < data.size(); ++_i)
@@ -178,9 +180,11 @@ TestOutput CommunicationInterfaceTesting::testAllUartPortsFunctionality()
         }
     }
 
+    hal::report(metrics, "uart_ports_open", static_cast<double>(openCount));
     data.push_back("Summary: " + std::to_string(openCount) + "/" + std::to_string(thsPorts.size()) + " UART ports accessible");
     {
         TestOutput _out;
+        _out.metrics = metrics;
         _out.status = allOk ? hal::Status::PASS : hal::Status::FAIL;
         _out.severity = allOk ? hal::Severity::INFO : hal::Severity::ERROR;
         for (size_t _i = 0; _i < data.size(); ++_i)
@@ -745,11 +749,13 @@ TestOutput CommunicationInterfaceTesting::testConsoledebugUart()
  */
 TestOutput CommunicationInterfaceTesting::testAllSpiControllers()
 {
+    hal::Metrics metrics;
     std::vector<std::string> data;
     data.push_back("=== SPI Controller Enumeration (Zion platform) ===");
 
     // Enumerate spidev character devices
     std::vector<std::string> spiDevs = listDevNodes("/dev", "spidev");
+    hal::report(metrics, "spi_device_count", static_cast<double>(spiDevs.size()));
     if (!spiDevs.empty()) {
         data.push_back("[INFO] spidev nodes found: " + std::to_string(spiDevs.size()));
         for (const auto& d : spiDevs) {
@@ -797,6 +803,7 @@ TestOutput CommunicationInterfaceTesting::testAllSpiControllers()
     }
     {
         TestOutput _out;
+        _out.metrics = metrics;
         _out.status = hal::Status::PASS;
         _out.severity = hal::Severity::INFO;
         for (size_t _i = 0; _i < data.size(); ++_i)
@@ -1253,15 +1260,18 @@ TestOutput CommunicationInterfaceTesting::testMultipleSpiDevices()
  */
 TestOutput CommunicationInterfaceTesting::testAllI2cBuses()
 {
+    hal::Metrics metrics;
     std::vector<std::string> data;
     data.push_back("=== I2C Bus Enumeration (Zion platform) ===");
 
     std::vector<std::string> i2cDevs = listDevNodes("/dev", "i2c-");
+    hal::report(metrics, "i2c_bus_count", static_cast<double>(i2cDevs.size()));
     if (i2cDevs.empty()) {
         data.push_back("[INFO] No /dev/i2c-* devices found");
         data.push_back("[INFO] Ensure i2c-dev module is loaded: modprobe i2c-dev");
         {
             TestOutput _out;
+            _out.metrics = metrics;
             _out.status = hal::Status::PASS;
             _out.severity = hal::Severity::INFO;
             for (size_t _i = 0; _i < data.size(); ++_i)
@@ -1289,6 +1299,7 @@ TestOutput CommunicationInterfaceTesting::testAllI2cBuses()
 
     {
         TestOutput _out;
+        _out.metrics = metrics;
         _out.status = hal::Status::PASS;
         _out.severity = hal::Severity::INFO;
         for (size_t _i = 0; _i < data.size(); ++_i)
