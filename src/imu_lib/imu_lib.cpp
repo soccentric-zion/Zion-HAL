@@ -12,9 +12,12 @@
 
 #include "imu_lib.h"
 #include "../platform_zynq.h"
+#include "platform/zynq_board.h"
 
 #include <array>
 #include <cstdio>
+#include <cstdlib>
+#include <limits>
 #include <dirent.h>
 #include <fstream>
 #include <sstream>
@@ -49,11 +52,22 @@ static std::string imuRunCmd(const std::string& cmd)
     return result;
 }
 
+// (raw + offset) * scale, as the IIO ABI defines it; NaN when raw is not a number.
+static double imuScaled(const std::string& raw, const std::string& scale, const std::string& offset = "")
+{
+    char* end = nullptr;
+    const double value = std::strtod(raw.c_str(), &end);
+    if (end == raw.c_str()) return std::numeric_limits<double>::quiet_NaN();
+    const double s = scale.empty() ? 1.0 : std::strtod(scale.c_str(), nullptr);
+    const double o = offset.empty() ? 0.0 : std::strtod(offset.c_str(), nullptr);
+    return (value + o) * s;
+}
+
 // Find all IIO device paths
 static std::vector<std::string> imuListIioDevices()
 {
     std::vector<std::string> devs;
-    const std::string base = "/sys/bus/iio/devices";
+    const std::string base = hal::zynq::sysRoot() + "/bus/iio/devices";
     DIR* dir = opendir(base.c_str());
     if (!dir) return devs;
     struct dirent* entry;
@@ -87,6 +101,7 @@ ImuTesting::~ImuTesting()
  */
 TestOutput ImuTesting::test3axisAccelerometer()
 {
+    hal::Metrics metrics;
     std::vector<std::string> data;
     data.push_back("=== 3-Axis Accelerometer (Zion platform + External IMU / IIO) ===");
     data.push_back("[INFO] Zion platform has no built-in IMU; checking IIO /sys/bus/iio/devices/");
@@ -109,6 +124,9 @@ TestOutput ImuTesting::test3axisAccelerometer()
             data.push_back("[PASS] Accelerometer: " + name);
             data.push_back("[INFO]   X=" + xRaw + " Y=" + yRaw + " Z=" + zRaw +
                            " scale=" + scale + " m/s²");
+            hal::report(metrics, "accel_x_ms2", imuScaled(xRaw, scale));
+            hal::report(metrics, "accel_y_ms2", imuScaled(yRaw, scale));
+            hal::report(metrics, "accel_z_ms2", imuScaled(zRaw, scale));
             found = true;
         }
     }
@@ -118,6 +136,7 @@ TestOutput ImuTesting::test3axisAccelerometer()
     data.push_back("[INFO] Typical Zion platform IMU wiring: ICM-42688 on /dev/i2c-1 (GPIO 2/3)");
     {
         TestOutput _out;
+        _out.metrics = metrics;
         _out.status = hal::Status::PASS;
         _out.severity = hal::Severity::INFO;
         for (size_t _i = 0; _i < data.size(); ++_i)
@@ -131,6 +150,7 @@ TestOutput ImuTesting::test3axisAccelerometer()
  */
 TestOutput ImuTesting::test3axisGyroscope()
 {
+    hal::Metrics metrics;
     std::vector<std::string> data;
     data.push_back("=== 3-Axis Gyroscope (Zion platform + External IMU / IIO) ===");
 
@@ -151,6 +171,9 @@ TestOutput ImuTesting::test3axisGyroscope()
             data.push_back("[PASS] Gyroscope: " + name);
             data.push_back("[INFO]   X=" + xRaw + " Y=" + yRaw + " Z=" + zRaw +
                            " scale=" + scale + " rad/s");
+            hal::report(metrics, "gyro_x_rads", imuScaled(xRaw, scale));
+            hal::report(metrics, "gyro_y_rads", imuScaled(yRaw, scale));
+            hal::report(metrics, "gyro_z_rads", imuScaled(zRaw, scale));
             found = true;
         }
     }
@@ -159,6 +182,7 @@ TestOutput ImuTesting::test3axisGyroscope()
 
     {
         TestOutput _out;
+        _out.metrics = metrics;
         _out.status = hal::Status::PASS;
         _out.severity = hal::Severity::INFO;
         for (size_t _i = 0; _i < data.size(); ++_i)
@@ -213,6 +237,7 @@ TestOutput ImuTesting::test3axisMagnetometer()
  */
 TestOutput ImuTesting::testImuDataRate()
 {
+    hal::Metrics metrics;
     std::vector<std::string> data;
     data.push_back("=== IMU Data Rate (Zion platform IIO) ===");
 
@@ -228,6 +253,7 @@ TestOutput ImuTesting::testImuDataRate()
             data.push_back("[PASS] " + name + " sampling frequency: " + sampFreq + " Hz");
             if (!availFreqs.empty())
                 data.push_back("[INFO] Available frequencies: " + availFreqs);
+            hal::report(metrics, "sampling_hz", imuScaled(sampFreq, ""));
             found = true;
         }
     }
@@ -237,6 +263,7 @@ TestOutput ImuTesting::testImuDataRate()
     data.push_back("[INFO] ICM-42688 supports up to 32 kHz ODR; typical HAT: 200–1000 Hz");
     {
         TestOutput _out;
+        _out.metrics = metrics;
         _out.status = hal::Status::PASS;
         _out.severity = hal::Severity::INFO;
         for (size_t _i = 0; _i < data.size(); ++_i)
@@ -336,6 +363,7 @@ TestOutput ImuTesting::testImuCalibration()
  */
 TestOutput ImuTesting::testImuTemperatureCompensation()
 {
+    hal::Metrics metrics;
     std::vector<std::string> data;
     data.push_back("=== IMU Temperature Compensation (Zion platform IIO) ===");
 
@@ -349,10 +377,8 @@ TestOutput ImuTesting::testImuTemperatureCompensation()
         if (!tempRaw.empty())
         {
             std::string name = imuReadFile(dev + "/name");
-            double raw  = std::stod(tempRaw);
-            double scale = tempScale.empty() ? 1.0 : std::stod(tempScale);
-            double off   = tempOff.empty()   ? 0.0 : std::stod(tempOff);
-            double tempC = (raw + off) * scale;
+            double tempC = imuScaled(tempRaw, tempScale, tempOff) / 1000.0;
+            hal::report(metrics, "temperature_c", tempC);
             data.push_back("[PASS] " + name + " die temp: " + std::to_string(tempC) + " °C");
             found = true;
         }
@@ -363,6 +389,7 @@ TestOutput ImuTesting::testImuTemperatureCompensation()
     data.push_back("[INFO] On-die temperature used by IMU firmware for TC correction");
     {
         TestOutput _out;
+        _out.metrics = metrics;
         _out.status = hal::Status::PASS;
         _out.severity = hal::Severity::INFO;
         for (size_t _i = 0; _i < data.size(); ++_i)

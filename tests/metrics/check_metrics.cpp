@@ -29,6 +29,19 @@ int main(int argc, char* argv[])
     write(ams / "in_voltage1_label", "VCC PSPLL\n");
     write(ina / "name", "ina260_u14\n");
     write(ina / "power1_input", "4200000\n");
+    const std::pair<const char*, const char*> iio[] = {
+        {"iio:device1/name", "icm42600\n"},
+        {"iio:device1/in_accel_x_raw", "100\n"}, {"iio:device1/in_accel_y_raw", "200\n"}, {"iio:device1/in_accel_z_raw", "1000\n"},
+        {"iio:device1/in_accel_scale", "0.01\n"}, {"iio:device1/in_accel_sampling_frequency", "200\n"},
+        {"iio:device1/in_anglvel_x_raw", "10\n"}, {"iio:device1/in_anglvel_y_raw", "20\n"}, {"iio:device1/in_anglvel_z_raw", "30\n"},
+        {"iio:device1/in_anglvel_scale", "0.001\n"}, {"iio:device1/in_temp_raw", "41000\n"}, {"iio:device1/in_temp_scale", "1\n"},
+        {"iio:device2/name", "hts221\n"}, {"iio:device2/in_temp_raw", "22\n"}, {"iio:device2/in_humidityrelative_raw", "40\n"},
+        {"iio:device3/name", "lps25h\n"}, {"iio:device3/in_pressure_raw", "101\n"}};
+    for (const auto& [file, text] : iio) {
+        const fs::path path = sys / "bus" / "iio" / "devices" / file;
+        fs::create_directories(path.parent_path());
+        write(path, text);
+    }
     hal::zynq::sysRoot() = sys.string();
 
     static const std::regex usable("[A-Za-z_][\\w.]*"); // what an event condition can name

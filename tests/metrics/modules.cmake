@@ -42,3 +42,5 @@ add_metrics_check(ethernet_switch ethernet_switch_lib ethernet_switch_lib ethern
     )
 add_metrics_check(gnss gnss_lib gnss_lib gnss_lib.h GnssTesting
     )
+add_metrics_check(imu imu_lib imu_lib imu_lib.h ImuTesting
+    test3axisAccelerometer:accel_x_ms2,accel_z_ms2 test3axisGyroscope:gyro_x_rads testImuDataRate:sampling_hz testImuTemperatureCompensation:temperature_c)
