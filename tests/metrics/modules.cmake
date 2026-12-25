@@ -28,3 +28,5 @@ add_metrics_check(usb usb_lib usb_lib usb_lib.h UsbTesting
     testMultipleUsbDeviceEnumeration:device_count testUsbHubs:hub_count,port_count)
 add_metrics_check(can_bus can_bus_lib can_bus_lib can_bus_lib.h CanBusTesting
     testCanInterfacePresence:interface_count)
+add_metrics_check(watchdog_and_reset watchdog_and_reset_lib watchdog_and_reset_lib watchdog_and_reset_lib.h WatchdogAndResetTesting
+    )

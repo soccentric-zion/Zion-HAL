@@ -91,6 +91,7 @@ WatchdogAndResetTesting::~WatchdogAndResetTesting()
 // ---------------------------------------------------------------------------
 TestOutput WatchdogAndResetTesting::testWatchdogTimerFunctionality()
 {
+    hal::Metrics metrics;
     std::vector<std::string> data;
     bool passed = true;
 
@@ -103,6 +104,7 @@ TestOutput WatchdogAndResetTesting::testWatchdogTimerFunctionality()
         data.push_back("INFO: Load watchdog driver: modprobe cadence_wdt");
         {
             TestOutput _out;
+            _out.metrics = metrics;
             _out.status = hal::Status::SKIPPED; // hardware absent — not verified, not failed
             _out.severity = hal::Severity::INFO;
             for (size_t _i = 0; _i < data.size(); ++_i)
@@ -124,8 +126,10 @@ TestOutput WatchdogAndResetTesting::testWatchdogTimerFunctionality()
         }
 
         int timeout = 0;
-        if (ioctl(fd, WDIOC_GETTIMEOUT, &timeout) == 0)
+        if (ioctl(fd, WDIOC_GETTIMEOUT, &timeout) == 0) {
+            hal::report(metrics, "timeout_s", static_cast<double>(timeout));
             data.push_back("Current timeout: " + std::to_string(timeout) + " s");
+        }
 
         int bootStatus = 0;
         if (ioctl(fd, WDIOC_GETBOOTSTATUS, &bootStatus) == 0)
@@ -144,6 +148,7 @@ TestOutput WatchdogAndResetTesting::testWatchdogTimerFunctionality()
 
     {
         TestOutput _out;
+        _out.metrics = metrics;
         _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
         _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
         for (size_t _i = 0; _i < data.size(); ++_i)
@@ -255,6 +260,7 @@ TestOutput WatchdogAndResetTesting::testWatchdogResetGeneration()
 // ---------------------------------------------------------------------------
 TestOutput WatchdogAndResetTesting::testWatchdogInterruptGeneration()
 {
+    hal::Metrics metrics;
     std::vector<std::string> data;
     bool passed = true;
 
@@ -265,6 +271,7 @@ TestOutput WatchdogAndResetTesting::testWatchdogInterruptGeneration()
         data.push_back("INFO: /dev/watchdog0 not present.");
         {
             TestOutput _out;
+            _out.metrics = metrics;
             _out.status = hal::Status::SKIPPED; // hardware absent — not verified, not failed
             _out.severity = hal::Severity::INFO;
             for (size_t _i = 0; _i < data.size(); ++_i)
@@ -282,8 +289,10 @@ TestOutput WatchdogAndResetTesting::testWatchdogInterruptGeneration()
         }
 
         int pretimeout = 0;
-        if (ioctl(fd, WDIOC_GETPRETIMEOUT, &pretimeout) == 0)
+        if (ioctl(fd, WDIOC_GETPRETIMEOUT, &pretimeout) == 0) {
+            hal::report(metrics, "pretimeout_s", static_cast<double>(pretimeout));
             data.push_back("Pretimeout: " + std::to_string(pretimeout) + " s");
+        }
 
         if (write(fd, "V", 1) != 1)
             data.push_back(MAGIC_CLOSE_FAILED);
@@ -293,6 +302,7 @@ TestOutput WatchdogAndResetTesting::testWatchdogInterruptGeneration()
     data.push_back("PASS: Interrupt/pretimeout check complete.");
     {
         TestOutput _out;
+        _out.metrics = metrics;
         _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
         _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
         for (size_t _i = 0; _i < data.size(); ++_i)
