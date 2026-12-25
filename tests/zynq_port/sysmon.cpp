@@ -46,7 +46,7 @@ int main()
            "voltage keeps the driver's label");
     expect(std::fabs(hal::zynq::dieTemperatureC(sys.string()) - 40.0) < 1e-6, "die temperature");
 
-    expect(std::isnan(hal::zynq::somPowerW(sys.string())), "no power without an INA260");
+    expect(std::isnan(hal::zynq::somPowerW((sys / "nothing").string())), "no power without an INA260");
     fs::create_directories(sys / "class/hwmon/hwmon3");
     write(sys / "class/hwmon/hwmon3/name", "ina260_u14\n");
     write(sys / "class/hwmon/hwmon3/power1_input", "4200000\n");
