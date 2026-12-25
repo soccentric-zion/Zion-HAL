@@ -95,18 +95,7 @@ TestOutput SerializerDeserializerTesting::testDataIntegrity()
     // Check for video device
     std::string vid0 = serRunCmd("ls /dev/video0 2>/dev/null");
     if (vid0.empty())
-    {
-        data.push_back("[INFO] No /dev/video0 — cannot perform frame integrity check");
-        data.push_back("[INFO] Connect a camera to CSI-2 port for this test");
-        {
-            TestOutput _out;
-            _out.status = hal::Status::PASS;
-            _out.severity = hal::Severity::INFO;
-            for (size_t _i = 0; _i < data.size(); ++_i)
-                _out.reason["detail_" + std::to_string(_i)] = data[_i];
-            return _out;
-        }
-    }
+        return hal::zynq::skipped("no camera at /dev/video0");
 
     // Capture 1 frame with v4l2-ctl and check file size > 0
     int rc = system("v4l2-ctl --device /dev/video0 --capture=1 --output=/tmp/serdes_frame.raw 2>/dev/null");
@@ -119,14 +108,8 @@ TestOutput SerializerDeserializerTesting::testDataIntegrity()
     // Clean up
     std::remove("/tmp/serdes_frame.raw");
 
-    {
-        TestOutput _out;
-        _out.status = frameOk ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = frameOk ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::measured(frameOk, "no frame could be captured",
+                                 data);
 }
 
 /**
