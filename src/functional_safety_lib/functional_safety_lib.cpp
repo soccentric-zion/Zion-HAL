@@ -168,50 +168,7 @@ TestOutput FunctionalSafetyTesting::testDiagnosticCoverage()
  */
 TestOutput FunctionalSafetyTesting::testFaultInjectionTesting()
 {
-    std::vector<std::string> data;
-    data.push_back("=== Fault Injection (Zion platform Proxy) ===");
-    data.push_back("[INFO] Hardware fault injection requires JTAG; software proxy used");
-
-    // Watchdog boot status (detects prior watchdog-triggered resets).
-    // Opening /dev/watchdog0 arms the hardware watchdog, so it is gated
-    // behind HAL_ALLOW_WATCHDOG_ACCESS=1 (same gate as watchdog_and_reset_lib).
-    const char* wd_env = std::getenv("HAL_ALLOW_WATCHDOG_ACCESS");
-    if (fsPathExists("/dev/watchdog0") && wd_env && std::string(wd_env) == "1")
-    {
-        int fd = open("/dev/watchdog0", O_RDWR);
-        if (fd >= 0)
-        {
-#ifdef WDIOC_GETBOOTSTATUS
-            int bootStatus = 0;
-            if (ioctl(fd, WDIOC_GETBOOTSTATUS, &bootStatus) == 0)
-                data.push_back("[INFO] WD boot-status: " + std::to_string(bootStatus) +
-                               (bootStatus != 0 ? " (prior WD reset)" : " (no prior WD reset)"));
-#endif
-            // Safe close
-            if (write(fd, "V", 1) != 1)
-                data.push_back("[WARN] Magic close was not accepted; the watchdog may still be running.");
-            close(fd);
-        }
-    }
-
-    // KASAN
-    std::string kasan = fsRunCmd("grep -c 'CONFIG_KASAN=y' /boot/config-$(uname -r) 2>/dev/null");
-    data.push_back(kasan == "1" ? "[PASS] KASAN memory error detection enabled"
-                                : "[INFO] KASAN not enabled in kernel");
-
-    // UBSAN
-    std::string ubsan = fsRunCmd("grep -c 'CONFIG_UBSAN=y' /boot/config-$(uname -r) 2>/dev/null");
-    data.push_back(ubsan == "1" ? "[PASS] UBSAN undefined-behavior detection enabled"
-                                : "[INFO] UBSAN not enabled");
-
-    {
-        TestOutput _out;
-        _out.status = hal::Status::PASS;
-        _out.severity = hal::Severity::INFO;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("no fault is injected; that needs JTAG or a fault-injection kernel");
 }
 
 /**
