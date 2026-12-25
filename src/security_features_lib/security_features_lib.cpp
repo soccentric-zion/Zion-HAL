@@ -78,7 +78,6 @@ TestOutput SecurityFeaturesTesting::testBootloaderSignatureVerification()
 TestOutput SecurityFeaturesTesting::testKernelSignatureVerification()
 {
     std::vector<std::string> data;
-    bool passed = true;
 
     data.push_back("Kernel signature verification check (Zion platform)");
 
@@ -100,14 +99,8 @@ TestOutput SecurityFeaturesTesting::testKernelSignatureVerification()
 
     data.push_back("NOTE: Default Zynq OS does not enforce signed kernels.");
     data.push_back("PASS: Kernel signature check complete.");
-    {
-        TestOutput _out;
-        _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::measured(modForce == "1", "module signatures are not enforced",
+                                 data);
 }
 
 // ---------------------------------------------------------------------------
@@ -115,39 +108,7 @@ TestOutput SecurityFeaturesTesting::testKernelSignatureVerification()
 // ---------------------------------------------------------------------------
 TestOutput SecurityFeaturesTesting::testSecureBootChainOfTrust()
 {
-    std::vector<std::string> data;
-    bool passed = true;
-
-    data.push_back("Secure boot chain of trust check (Zion platform)");
-    data.push_back("Zion platform chain: BootROM (immutable) → EEPROM (signed optional) → kernel");
-
-    // Check SecureBoot EFI variable (only if EFI is used)
-    bool efiVar = (access("/sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c",
-                          F_OK) == 0);
-    data.push_back("EFI SecureBoot variable: " + std::string(efiVar ? "present (EFI boot)" : "not present (Zion platform uses own boot)"));
-
-    // Check trusted keys
-    bool trustedKeys = (access("/proc/keys", F_OK) == 0);
-    if (trustedKeys) {
-        std::string keys = secRunCmd("cat /proc/keys 2>/dev/null | grep -i 'builtin\\|ima' | head -5");
-        if (!keys.empty()) data.push_back("Kernel keys: " + keys.substr(0, 300));
-    }
-
-    // Check if TPM is available (external TPM2.0 via SPI)
-    bool tpmDev = (access("/dev/tpm0", F_OK) == 0);
-    data.push_back("/dev/tpm0 (external TPM): " + std::string(tpmDev ? "PRESENT" : "not found (not standard on Zion platform)"));
-
-    data.push_back("Zion platform default: no full secure boot chain (bootloader unsigned by default).");
-    data.push_back("Full secure boot possible with Zion platform HAT+SPI TPM and signed bootloader.");
-    data.push_back("PASS: Chain of trust check complete.");
-    {
-        TestOutput _out;
-        _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("the boot chain cannot be verified from Linux");
 }
 
 // ---------------------------------------------------------------------------
@@ -163,35 +124,7 @@ TestOutput SecurityFeaturesTesting::testHardwareRootOfTrust()
 // ---------------------------------------------------------------------------
 TestOutput SecurityFeaturesTesting::testSecureStorage()
 {
-    std::vector<std::string> data;
-    bool passed = true;
-
-    data.push_back("Secure storage check (Zion platform)");
-
-    // Check dm-crypt / LUKS support
-    std::string dmCrypt = secRunCmd("lsmod 2>/dev/null | grep dm_crypt");
-    data.push_back(std::string("dm-crypt kernel module: ") + (dmCrypt.empty() ? "not loaded (load: modprobe dm-crypt)" : "LOADED"));
-
-    // Check cryptsetup
-    bool cryptsetup = (access("/usr/sbin/cryptsetup", F_OK) == 0) || (access("/sbin/cryptsetup", F_OK) == 0);
-    data.push_back("cryptsetup (LUKS): " + std::string(cryptsetup ? "present" : "not installed"));
-
-    // Check for fscrypt
-    std::string fscrypt = secRunCmd("cat /proc/filesystems 2>/dev/null | grep ext4");
-    data.push_back("fscrypt: available via ext4 encryption (kernel 5.4+)");
-
-    // Check if OTP can store keys
-    data.push_back("Zion platform OTP rows 17-24: customer RSA-2048 public key storage");
-
-    data.push_back("PASS: Secure storage check complete.");
-    {
-        TestOutput _out;
-        _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("no encrypted volume is opened and read back");
 }
 
 // ---------------------------------------------------------------------------
@@ -200,7 +133,6 @@ TestOutput SecurityFeaturesTesting::testSecureStorage()
 TestOutput SecurityFeaturesTesting::testCryptographicAccelerators()
 {
     std::vector<std::string> data;
-    bool passed = true;
 
     data.push_back("Cryptographic accelerators check (Zion platform — ARMv8-A Cortex-A53)");
 
@@ -233,14 +165,8 @@ TestOutput SecurityFeaturesTesting::testCryptographicAccelerators()
         data.push_back("INFO: ARM crypto extensions availability limited (check kernel config).");
     }
 
-    {
-        TestOutput _out;
-        _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::measured(hasAes || hasSha2, "no crypto instructions are listed in /proc/cpuinfo",
+                                 data);
 }
 
 // ---------------------------------------------------------------------------
@@ -254,6 +180,8 @@ TestOutput SecurityFeaturesTesting::testHardwareRandomNumberGenerator()
     data.push_back("Hardware RNG check (Zion platform: Zynq PS HRNG, /dev/hwrng)");
 
     bool hwrngPresent = (access("/dev/hwrng", F_OK) == 0);
+    if (!hwrngPresent)
+        return hal::zynq::skipped("no /dev/hwrng");
     data.push_back("/dev/hwrng: " + std::string(hwrngPresent ? "PRESENT" : "not found"));
 
     if (hwrngPresent) {
@@ -320,41 +248,7 @@ TestOutput SecurityFeaturesTesting::testMemoryEncryption()
 // ---------------------------------------------------------------------------
 TestOutput SecurityFeaturesTesting::testDebugPortSecurity()
 {
-    std::vector<std::string> data;
-    bool passed = true;
-
-    data.push_back("Debug port security check (Zion platform)");
-
-    // Check if UART debug is accessible
-    std::string uartCon = secRunCmd("systemctl status serial-getty@ttyPS0.service 2>/dev/null | grep -i 'active\\|inactive'");
-    data.push_back("UART serial console (ttyPS0): " + (uartCon.empty() ? "not found" : uartCon));
-
-    // Check SSH
-    std::string ssh = secRunCmd("systemctl is-active ssh 2>/dev/null");
-    data.push_back("SSH service: " + (ssh.empty() ? "not checked" : ssh));
-
-    // Check ptrace scope
-    std::string ptrace = secReadFile("/proc/sys/kernel/yama/ptrace_scope");
-    data.push_back("ptrace_scope: " + (ptrace.empty() ? "not set" : ptrace) +
-                   " (1=restricted, 2=admin-only, 3=disabled)");
-
-    // Check kernel lockdown
-    std::string lockdown = secReadFile("/sys/kernel/security/lockdown");
-    data.push_back("kernel lockdown: " + (lockdown.empty() ? "none" : lockdown));
-
-    // Check /dev/mem protection
-    std::string devMem = secRunCmd("cat /proc/sys/kernel/perf_event_paranoid 2>/dev/null");
-    data.push_back("perf_event_paranoid: " + (devMem.empty() ? "not set" : devMem));
-
-    data.push_back("PASS: Debug port security check complete.");
-    {
-        TestOutput _out;
-        _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("which debug ports may stay open is a product decision");
 }
 
 // ---------------------------------------------------------------------------
