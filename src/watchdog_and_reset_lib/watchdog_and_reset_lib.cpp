@@ -162,44 +162,7 @@ TestOutput WatchdogAndResetTesting::testWatchdogTimerFunctionality()
 // ---------------------------------------------------------------------------
 TestOutput WatchdogAndResetTesting::testWatchdogTimeoutConfiguration()
 {
-    std::vector<std::string> data;
-    bool passed = true;
-
-    data.push_back("Watchdog timeout configuration check (Zion platform)");
-
-    // Check systemd watchdog settings
-    std::string sdWd = wdRunCmd("systemctl show --property=RuntimeWatchdogUSec --no-pager 2>/dev/null");
-    if (!sdWd.empty()) data.push_back("systemd RuntimeWatchdogUSec: " + sdWd);
-
-    std::string sdReb = wdRunCmd("systemctl show --property=RebootWatchdogUSec --no-pager 2>/dev/null");
-    if (!sdReb.empty()) data.push_back("systemd RebootWatchdogUSec: " + sdReb);
-
-    // Check /etc/watchdog.conf if present
-    bool wdConf = (access("/etc/watchdog.conf", F_OK) == 0);
-    data.push_back("/etc/watchdog.conf: " + std::string(wdConf ? "present" : "not found"));
-
-    if (wdConf) {
-        std::string interval = wdRunCmd("grep -i 'interval\\|timeout' /etc/watchdog.conf 2>/dev/null");
-        if (!interval.empty()) data.push_back("watchdog.conf: " + interval.substr(0, 200));
-    }
-
-    // Check /proc/driver/watchdog if available
-    bool procWd = (access("/proc/driver/watchdog", F_OK) == 0);
-    if (procWd) {
-        std::string procInfo = wdReadFile("/proc/driver/watchdog");
-        if (!procInfo.empty()) data.push_back("/proc/driver/watchdog: " + procInfo);
-    }
-
-    data.push_back("Zion platform PL fabric watchdog max timeout: 1048575 seconds (~12 days)");
-    data.push_back("PASS: Timeout configuration check complete.");
-    {
-        TestOutput _out;
-        _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("no timeout is set and read back");
 }
 
 // ---------------------------------------------------------------------------
@@ -324,31 +287,7 @@ TestOutput WatchdogAndResetTesting::testPoweronReset()
 // ---------------------------------------------------------------------------
 TestOutput WatchdogAndResetTesting::testHardwareResetButton()
 {
-    std::vector<std::string> data;
-    bool passed = true;
-
-    data.push_back("Hardware reset button check (Zion platform)");
-    data.push_back("Zion platform has a dedicated reset button (J2 header) wired to PL fabric.");
-    data.push_back("J2 pin 1 = RUN (active-low reset), connects to Zynq PS nRSTIN.");
-
-    // Check input-event for button press
-    std::string evdev = wdRunCmd("ls /dev/input/event* 2>/dev/null | head -5");
-    if (!evdev.empty()) data.push_back("Input devices: " + evdev);
-
-    // Check for gpio-keys or power-button
-    std::string gpioKeys = wdRunCmd("dmesg 2>/dev/null | grep -i 'gpio-keys\\|reset.button\\|power-button' | tail -3");
-    if (!gpioKeys.empty()) data.push_back("dmesg: " + gpioKeys.substr(0, 200));
-
-    data.push_back("Hardware reset: pull J2 pin 1 (RUN) low to trigger immediate reset.");
-    data.push_back("PASS: Reset button check complete (cannot activate without physical access).");
-    {
-        TestOutput _out;
-        _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("needs someone to press the button");
 }
 
 // ---------------------------------------------------------------------------
@@ -356,34 +295,7 @@ TestOutput WatchdogAndResetTesting::testHardwareResetButton()
 // ---------------------------------------------------------------------------
 TestOutput WatchdogAndResetTesting::testSoftwareReset()
 {
-    std::vector<std::string> data;
-    bool passed = true;
-
-    data.push_back("Software reset capability check (Zion platform)");
-    data.push_back("NOTE: Test does NOT trigger reset.");
-
-    // Check reboot command availability
-    bool rebootCmd = (access("/sbin/reboot", F_OK) == 0) || (access("/usr/sbin/reboot", F_OK) == 0);
-    data.push_back("/sbin/reboot: " + std::string(rebootCmd ? "present" : "not found"));
-
-    // Check systemctl
-    bool systemctl = (access("/usr/bin/systemctl", F_OK) == 0);
-    data.push_back("systemctl: " + std::string(systemctl ? "present" : "not found"));
-
-    // Check reboot flag support via Magic SysRq
-    std::string sysrq = wdReadFile("/proc/sys/kernel/sysrq");
-    data.push_back("/proc/sys/kernel/sysrq: " + sysrq);
-
-    data.push_back("Software reset methods: systemctl reboot, /proc/sysrq-trigger (b), reboot(2) syscall");
-    data.push_back("PASS: Software reset capability confirmed.");
-    {
-        TestOutput _out;
-        _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("a reset is not triggered during a test");
 }
 
 // ---------------------------------------------------------------------------
@@ -393,9 +305,9 @@ TestOutput WatchdogAndResetTesting::testSoftwareReset()
 TestOutput WatchdogAndResetTesting::testWatchdogReset()
 {
     std::vector<std::string> data;
-    bool passed = true;
 
     data.push_back("Watchdog reset history check (Zion platform)");
+    bool statusRead = false;
 
     bool wdExists = (access("/dev/watchdog0", F_OK) == 0);
     if (wdExists) {
@@ -403,6 +315,7 @@ TestOutput WatchdogAndResetTesting::testWatchdogReset()
         if (fd >= 0) {
             int bootStatus = 0;
             if (ioctl(fd, WDIOC_GETBOOTSTATUS, &bootStatus) == 0) {
+                statusRead = true;
                 data.push_back("WDIOC_GETBOOTSTATUS: " + std::to_string(bootStatus));
                 if (bootStatus & WDIOF_CARDRESET)
                     data.push_back("  -> System was reset by watchdog timer.");
@@ -420,14 +333,8 @@ TestOutput WatchdogAndResetTesting::testWatchdogReset()
     if (!wdMsg.empty()) data.push_back("dmesg watchdog: " + wdMsg.substr(0, 300));
 
     data.push_back("PASS: Watchdog reset history check complete.");
-    {
-        TestOutput _out;
-        _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::measured(statusRead, "the watchdog boot status cannot be read",
+                                 data);
 }
 
 // ---------------------------------------------------------------------------
