@@ -564,6 +564,9 @@ std::vector<TestResult> ImuTesting::runAllTests()
 std::vector<std::string> ImuTesting::getAvailableTests()
 {
     return {
+        "test3axisAccelerometer",
+        "test3axisGyroscope",
+        "test3axisMagnetometer",
         "testImuDataRate", "testImuAccuracy", "testImuCalibration", "testImuTemperatureCompensation", "testImuToZionInterface",
     };
 }
@@ -581,7 +584,13 @@ TestResult ImuTesting::runSingleTest(const std::string& testName)
     result.severity = hal::Severity::ERROR;
     result.error_message = "test not dispatched";
 
-    if (testName == "testImuDataRate") {
+    if (testName == "test3axisAccelerometer") {
+        result = test3axisAccelerometer();
+    } else if (testName == "test3axisGyroscope") {
+        result = test3axisGyroscope();
+    } else if (testName == "test3axisMagnetometer") {
+        result = test3axisMagnetometer();
+    } else if (testName == "testImuDataRate") {
         result = testImuDataRate();
     } else if (testName == "testImuAccuracy") {
         result = testImuAccuracy();

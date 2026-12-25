@@ -875,6 +875,8 @@ std::vector<std::string> PowerManagementTesting::getAvailableTests()
         "testPowerStateTransitions",
         "testWakeupSources",
         "testPowerButtonFunctionality",
+        "test12vAsilQsLRail",
+        "test12vAsilQsRRail",
         "testAllInternalVoltageRails",
         "testPowerSequencing",
         "testPoweronReset",
@@ -904,7 +906,11 @@ TestResult PowerManagementTesting::runSingleTest(const std::string& testName)
     result.severity = hal::Severity::ERROR;
     result.error_message = "test not dispatched";
 
-    if (testName == "testMaximumPerformanceMode") {
+    if (testName == "test12vAsilQsLRail") {
+        result = test12vAsilQsLRail();
+    } else if (testName == "test12vAsilQsRRail") {
+        result = test12vAsilQsRRail();
+    } else if (testName == "testMaximumPerformanceMode") {
         result = testMaximumPerformanceMode();
     } else if (testName == "testPoweroptimizedModes") {
         result = testPoweroptimizedModes();

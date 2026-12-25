@@ -951,6 +951,7 @@ std::vector<std::string> ExternalConnectorTesting::getAvailableTests()
         "testAllConnectorPinsContinuity",
         "testConnectorRetentionForce",
         "testConnectorContactResistance",
+        "test12vAsilQsRPower",
         "testConnectorMechanicalIntegrity",
         "testEtcl3j703",
         "testEtcl2j704",
@@ -980,7 +981,9 @@ TestResult ExternalConnectorTesting::runSingleTest(const std::string& testName)
     result.severity = hal::Severity::ERROR;
     result.error_message = "test not dispatched";
 
-    if (testName == "testKl15PowerInput") {
+    if (testName == "test12vAsilQsRPower") {
+        result = test12vAsilQsRPower();
+    } else if (testName == "testKl15PowerInput") {
         result = testKl15PowerInput();
     } else if (testName == "testAdenlrSignals") {
         result = testAdenlrSignals();

@@ -1062,6 +1062,7 @@ std::vector<std::string> SystemMemoryTesting::getAvailableTests()
 {
     return {
         "testAll64gbMemoryAccessibility",     "testMemoryBankTesting",
+        "test256bitMemoryInterface",
         "testMemoryClockFrequency",           "testMemoryBandwidth",
         "testMemoryLatencyMeasurements",      "testMemoryErrorCorrection",
         "testMemoryThermalBehavior",          "testSequentialReadwritePerformance",
@@ -1085,7 +1086,9 @@ TestResult SystemMemoryTesting::runSingleTest(const std::string& testName)
     result.severity = hal::Severity::ERROR;
     result.error_message = "test not dispatched";
 
-    if (testName == "testAll64gbMemoryAccessibility") {
+    if (testName == "test256bitMemoryInterface") {
+        result = test256bitMemoryInterface();
+    } else if (testName == "testAll64gbMemoryAccessibility") {
         result = testAll64gbMemoryAccessibility();
     } else if (testName == "testMemoryBankTesting") {
         result = testMemoryBankTesting();

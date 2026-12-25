@@ -773,6 +773,8 @@ std::vector<std::string> VisionAcceleratorTesting::getAvailableTests()
         "testOpticalFlow",
         "testStereoDisparity",
         "testPvaPowerConsumption",
+        "test5dimensionalAddressing",
+        "test16HardwareChannelsPerEngine",
     };
 }
 
@@ -789,7 +791,11 @@ TestResult VisionAcceleratorTesting::runSingleTest(const std::string& testName)
     result.severity = hal::Severity::ERROR;
     result.error_message = "test not dispatched";
 
-    if (testName == "testDualVectorProcessingUnits") {
+    if (testName == "test5dimensionalAddressing") {
+        result = test5dimensionalAddressing();
+    } else if (testName == "test16HardwareChannelsPerEngine") {
+        result = test16HardwareChannelsPerEngine();
+    } else if (testName == "testDualVectorProcessingUnits") {
         result = testDualVectorProcessingUnits();
     } else if (testName == "testVectorCoresInEachVpu") {
         result = testVectorCoresInEachVpu();

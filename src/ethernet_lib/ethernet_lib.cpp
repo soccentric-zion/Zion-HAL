@@ -1092,10 +1092,14 @@ std::vector<TestResult> EthernetTesting::runAllTests()
 std::vector<std::string> EthernetTesting::getAvailableTests()
 {
     return {
+        "test10GigabitLinkEstablishment",
+        "test10gbeTransmitThroughput",
+        "test10gbeReceiveThroughput",
         "testFullduplexOperation",  "testJumboFramesSupport",   "testFlowControl",
         "testVlanTagging",          "testChecksumOffload",      "testIeee8021asTimeSynchronization",
         "testIeee8021qbv",          "testIeee8021qbu",          "testIeee8021qav",
         "testTsnTrafficScheduling", "testTsnLatencyGuarantees", "testTsnTimePrecision",
+        "test1gPhyFunctionality",
         "testLinkSpeedNegotiation", "testAutomdimdix",          "testEthernetCableDiagnostics",
     };
 }
@@ -1113,7 +1117,15 @@ TestResult EthernetTesting::runSingleTest(const std::string& testName)
     result.severity = hal::Severity::ERROR;
     result.error_message = "test not dispatched";
 
-    if (testName == "testFullduplexOperation") {
+    if (testName == "test10GigabitLinkEstablishment") {
+        result = test10GigabitLinkEstablishment();
+    } else if (testName == "test10gbeTransmitThroughput") {
+        result = test10gbeTransmitThroughput();
+    } else if (testName == "test10gbeReceiveThroughput") {
+        result = test10gbeReceiveThroughput();
+    } else if (testName == "test1gPhyFunctionality") {
+        result = test1gPhyFunctionality();
+    } else if (testName == "testFullduplexOperation") {
         result = testFullduplexOperation();
     } else if (testName == "testJumboFramesSupport") {
         result = testJumboFramesSupport();

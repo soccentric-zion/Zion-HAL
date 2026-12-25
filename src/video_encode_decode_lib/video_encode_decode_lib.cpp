@@ -2009,6 +2009,7 @@ std::vector<std::string> VideoEncodeDecodeTesting::getAvailableTests()
         "testAv1Decoding",
         "testVp9Decoding",
         "testMultipleStreamDecoding",
+        "test4k8kDecoding",
         "testDecoderLatency",
         "testCorruptStreamHandling",
         "testJpegCompression",
@@ -2034,7 +2035,9 @@ TestResult VideoEncodeDecodeTesting::runSingleTest(const std::string& testName)
     result.severity = hal::Severity::ERROR;
     result.error_message = "test not dispatched";
 
-    if (testName == "testH265Encoding") {
+    if (testName == "test4k8kDecoding") {
+        result = test4k8kDecoding();
+    } else if (testName == "testH265Encoding") {
         result = testH265Encoding();
     } else if (testName == "testH264Encoding") {
         result = testH264Encoding();

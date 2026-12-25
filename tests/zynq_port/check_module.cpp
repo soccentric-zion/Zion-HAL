@@ -13,6 +13,12 @@
 #include <set>
 #include <string>
 
+namespace {
+struct AllTests : MODULE_CLASS {
+    using MODULE_CLASS::runAllTests;
+};
+} // namespace
+
 int main(int argc, char* argv[])
 {
     static const std::regex leftover(
@@ -38,8 +44,16 @@ int main(int argc, char* argv[])
     const bool on_board = hal::zynq::isZynqMp();
     const std::set<std::string> must_skip(argv + 2, argv + argc);
     std::set<std::string> seen;
-    MODULE_CLASS module;
-    for (const auto& result : module.runSelectedTests(module.getAvailableTests())) {
+    AllTests module;
+    // Every test a module runs must also be listed, and can be asked for by name.
+    const auto listed = module.getAvailableTests();
+    const std::set<std::string> available(listed.begin(), listed.end());
+    for (const auto& result : module.runAllTests())
+        if (!available.count(result.name)) {
+            std::cerr << "FAIL " << result.name << ": runs but is not listed\n";
+            ++failures;
+        }
+    for (const auto& result : module.runSelectedTests(listed)) {
         const auto& out = result.output;
         for (const auto& [key, text] : out.reason)
             check_text(result.name, text);
