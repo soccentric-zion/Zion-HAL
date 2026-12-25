@@ -381,14 +381,8 @@ TestOutput PcieTesting::testPcieHotplugSupport()
         data.push_back("Found " + std::to_string(slotCount) + " slot(s), " + std::to_string(hotplugBridges) + " hotplug-capable bridge(s)");
     }
 
-    {
-        TestOutput _out;
-        _out.status = hal::Status::PASS;
-        _out.severity = hal::Severity::INFO;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::measured(slotCount > 0 || hotplugBridges > 0, "no hot-plug slot or bridge",
+                                 data);
 }
 
 /**
@@ -400,90 +394,7 @@ TestOutput PcieTesting::testPcieHotplugSupport()
  */
 TestOutput PcieTesting::testPcieReadBandwidth()
 {
-    std::vector<std::string> devices = getPcieDevices();
-    std::vector<std::string> data;
-    bool overallPass = false;
-
-    if (devices.empty()) {
-        {
-            TestOutput _out;
-            _out.status = hal::Status::FAIL;
-            _out.severity = hal::Severity::ERROR;
-            _out.reason["detail_0"] = "No PCIe devices found";
-            return _out;
-        }
-    }
-
-    data.push_back("=== PCIe Read Bandwidth (Zion platform) ===");
-    data.push_back("[INFO] Zion platform supports PCIe Gen3 x1 = ~1 GB/s (single lane via PL fabric)");
-
-    // Theoretical bandwidth: BW(GB/s) = GTps * efficiency * lanes / 8
-    auto theoreticalBW = [](const std::string& speed, int width) -> double {
-        double gtps = 0.0;
-        if (speed.find("2.5") != std::string::npos)
-            gtps = 2.5;
-        else if (speed.find("5.0") != std::string::npos || speed.find("5 GT") != std::string::npos)
-            gtps = 5.0;
-        else if (speed.find("8.0") != std::string::npos || speed.find("8 GT") != std::string::npos)
-            gtps = 8.0;
-        else if (speed.find("16.0") != std::string::npos || speed.find("16 GT") != std::string::npos)
-            gtps = 16.0;
-        else if (speed.find("32.0") != std::string::npos || speed.find("32 GT") != std::string::npos)
-            gtps = 32.0;
-        double efficiency = (gtps >= 8.0) ? (128.0 / 130.0) : (8.0 / 10.0);
-        return (gtps * 1e9 * efficiency * width) / 8.0 / 1e9; // GB/s
-    };
-
-    for (const auto& device : devices) {
-        std::string devName = device.substr(device.find_last_of('/') + 1);
-        std::string speedStr = readSysfsFile(device + "/current_link_speed");
-        std::string widthStr = readSysfsFile(device + "/current_link_width");
-        if (speedStr.empty() || widthStr.empty())
-            continue;
-        try {
-            int width = std::stoi(widthStr);
-            double bwGBps = theoreticalBW(speedStr, width);
-            if (bwGBps > 0.0) {
-                char buf[128];
-                snprintf(buf, sizeof(buf), "%.2f GB/s", bwGBps);
-                data.push_back("[INFO] " + devName + ": theoretical read BW = " + buf + " (" + speedStr + " x" + widthStr + ")");
-                overallPass = true;
-            }
-        }
-        catch (...) {
-        }
-    }
-
-    // Measure practical sysfs config-space read latency
-    {
-        const std::string& testDev = devices[0];
-        const int iterations = 1000;
-        auto tStart = std::chrono::high_resolution_clock::now();
-        for (int i = 0; i < iterations; ++i) {
-            std::ifstream f(testDev + "/vendor");
-            char dummy[16];
-            if (f)
-                f.read(dummy, sizeof(dummy));
-        }
-        auto tEnd = std::chrono::high_resolution_clock::now();
-        double elapsed_us = std::chrono::duration<double, std::micro>(tEnd - tStart).count();
-        double per_read_us = elapsed_us / iterations;
-        char lbuf[128];
-        snprintf(lbuf, sizeof(lbuf), "%.2f us/read (%d reads, config space)", per_read_us, iterations);
-        data.push_back("[INFO] Config-space read latency: " + std::string(lbuf));
-    }
-
-    if (!overallPass) {
-        data.push_back("[FAIL] Could not determine bandwidth for any device");
-    }
-    {
-        TestOutput _out;
-        _out.status = overallPass ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = overallPass ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("no PCIe transfer is timed; the link rate alone says nothing about throughput");
 }
 
 /**
@@ -495,104 +406,7 @@ TestOutput PcieTesting::testPcieReadBandwidth()
  */
 TestOutput PcieTesting::testPcieWriteBandwidth()
 {
-    std::vector<std::string> devices = getPcieDevices();
-    std::vector<std::string> data;
-    bool overallPass = false;
-
-    if (devices.empty()) {
-        {
-            TestOutput _out;
-            _out.status = hal::Status::FAIL;
-            _out.severity = hal::Severity::ERROR;
-            _out.reason["detail_0"] = "No PCIe devices found";
-            return _out;
-        }
-    }
-
-    data.push_back("=== PCIe Write Bandwidth (Zion platform) ===");
-    data.push_back("[INFO] Zion platform supports PCIe Gen3 x1 = ~1 GB/s (single lane via PL fabric)");
-
-    auto theoreticalBW = [](const std::string& speed, int width) -> double {
-        double gtps = 0.0;
-        if (speed.find("2.5") != std::string::npos)
-            gtps = 2.5;
-        else if (speed.find("5.0") != std::string::npos || speed.find("5 GT") != std::string::npos)
-            gtps = 5.0;
-        else if (speed.find("8.0") != std::string::npos || speed.find("8 GT") != std::string::npos)
-            gtps = 8.0;
-        else if (speed.find("16.0") != std::string::npos || speed.find("16 GT") != std::string::npos)
-            gtps = 16.0;
-        else if (speed.find("32.0") != std::string::npos || speed.find("32 GT") != std::string::npos)
-            gtps = 32.0;
-        double efficiency = (gtps >= 8.0) ? (128.0 / 130.0) : (8.0 / 10.0);
-        return (gtps * 1e9 * efficiency * width) / 8.0 / 1e9;
-    };
-
-    for (const auto& device : devices) {
-        std::string devName = device.substr(device.find_last_of('/') + 1);
-        std::string speedStr = readSysfsFile(device + "/current_link_speed");
-        std::string widthStr = readSysfsFile(device + "/current_link_width");
-        if (speedStr.empty() || widthStr.empty())
-            continue;
-        try {
-            int width = std::stoi(widthStr);
-            double bwGBps = theoreticalBW(speedStr, width);
-            if (bwGBps > 0.0) {
-                char buf[128];
-                snprintf(buf, sizeof(buf), "%.2f GB/s", bwGBps);
-                data.push_back("[INFO] " + devName + ": theoretical write BW = " + buf + " (" + speedStr + " x" + widthStr + ")");
-                overallPass = true;
-            }
-        }
-        catch (...) {
-        }
-    }
-
-    // Sequential write throughput to /dev/shm (DRAM-backed, eliminates storage bottleneck)
-    {
-        const std::string testFile = "/dev/shm/pcie_bw_test";
-        const size_t blockSize = 4 * 1024 * 1024; // 4 MB
-        const int blocks = 8;                     // 32 MB total
-        std::vector<char> wbuf(blockSize, static_cast<char>(0xAB));
-
-        auto tStart = std::chrono::high_resolution_clock::now();
-        bool writeOk = false;
-        {
-            std::ofstream ofs(testFile, std::ios::binary | std::ios::trunc);
-            if (ofs.is_open()) {
-                for (int i = 0; i < blocks; ++i)
-                    ofs.write(wbuf.data(), static_cast<std::streamsize>(blockSize));
-                ofs.flush();
-                writeOk = ofs.good();
-            }
-        }
-        auto tEnd = std::chrono::high_resolution_clock::now();
-        unlink(testFile.c_str());
-
-        if (writeOk) {
-            double elapsed = std::chrono::duration<double>(tEnd - tStart).count();
-            double mb_written = static_cast<double>(blockSize * blocks) / (1024.0 * 1024.0);
-            double mbps = mb_written / (elapsed > 0.0 ? elapsed : 1e-9);
-            char mbuf[128];
-            snprintf(mbuf, sizeof(mbuf), "%.1f MB/s (%.0f MB in %.3f s)", mbps, mb_written, elapsed);
-            data.push_back("[INFO] Sequential write throughput (/dev/shm): " + std::string(mbuf));
-            overallPass = true;
-        } else {
-            data.push_back("[WARN] Could not write to /dev/shm for throughput test");
-        }
-    }
-
-    if (!overallPass) {
-        data.push_back("[FAIL] Could not determine write bandwidth for any device");
-    }
-    {
-        TestOutput _out;
-        _out.status = overallPass ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = overallPass ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("no PCIe transfer is timed; the link rate alone says nothing about throughput");
 }
 
 /**
@@ -973,74 +787,7 @@ TestOutput PcieTesting::testSecondaryPcieLinkTraining()
  */
 TestOutput PcieTesting::testPcieX4Bandwidth()
 {
-    std::vector<std::string> devices = getPcieDevices();
-    std::vector<std::string> data;
-    bool found = false;
-
-    data.push_back("=== PCIe x1 Bandwidth (Zion platform) ===");
-    data.push_back("[INFO] Zion platform Gen3 x4: ~8 GB/s theoretical (128b/130b encoding)");
-
-    for (const auto& device : devices) {
-        std::string devName = device.substr(device.find_last_of('/') + 1);
-        std::string widthStr = readSysfsFile(device + "/current_link_width");
-        std::string speedStr = readSysfsFile(device + "/current_link_speed");
-        std::string maxWStr = readSysfsFile(device + "/max_link_width");
-        if (widthStr.empty())
-            continue;
-
-        try {
-            int width = std::stoi(widthStr);
-            int maxWidth = maxWStr.empty() ? width : std::stoi(maxWStr);
-            if (width < 4)
-                continue;
-
-            double gtps = 0.0;
-            std::string gen = "Unknown";
-            if (speedStr.find("16.0") != std::string::npos || speedStr.find("16 GT") != std::string::npos) {
-                gtps = 16.0;
-                gen = "Gen3";
-            } else if (speedStr.find("8.0") != std::string::npos || speedStr.find("8 GT") != std::string::npos) {
-                gtps = 8.0;
-                gen = "Gen3";
-            } else if (speedStr.find("5.0") != std::string::npos || speedStr.find("5 GT") != std::string::npos) {
-                gtps = 5.0;
-                gen = "Gen2";
-            } else if (speedStr.find("2.5") != std::string::npos) {
-                gtps = 2.5;
-                gen = "Gen1";
-            }
-
-            double efficiency = (gtps >= 8.0) ? (128.0 / 130.0) : (8.0 / 10.0);
-            double bwGBps = (gtps * 1e9 * efficiency * width) / 8.0 / 1e9;
-            bool atMax = (width >= maxWidth);
-
-            char buf[256];
-            snprintf(buf, sizeof(buf), "%.2f GB/s [%s x%d%s]", bwGBps, gen.c_str(), width, atMax ? " FULL" : " DEGRADED");
-
-            std::string pfx = (atMax && gtps >= 16.0) ? "[PASS]" : (atMax) ? "[INFO]" : "[WARN]";
-            data.push_back(pfx + " " + devName + ": " + buf);
-            if (!atMax)
-                data.push_back("       Running at x" + std::to_string(width) + " of x" + std::to_string(maxWidth) +
-                               " - check slot/connector");
-            found = true;
-        }
-        catch (...) {
-        }
-    }
-
-    if (!found) {
-        data.push_back("[INFO] No x4 (or wider) PCIe devices detected");
-        data.push_back("[INFO] Connect an NVMe, capture card, or other x4 device to test");
-    }
-
-    {
-        TestOutput _out;
-        _out.status = hal::Status::PASS;
-        _out.severity = hal::Severity::INFO;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    } // Not a failure when device is simply absent
+    return hal::zynq::skipped("no PCIe transfer is timed; the link rate alone says nothing about throughput");
 }
 
 /**
@@ -1131,78 +878,7 @@ TestOutput PcieTesting::testPcieX4LaneFunctionality()
  */
 TestOutput PcieTesting::testConcurrentPcieX8AndX4Operation()
 {
-    std::vector<std::string> devices = getPcieDevices();
-    std::vector<std::string> data;
-
-    data.push_back("=== Concurrent PCIe x1 + x4 Operation (Zion platform) ===");
-    data.push_back("[INFO] Zion platform has independent root port controllers - concurrency is by design");
-
-    std::vector<std::string> x1devs_wide, x4devs, x1devs;
-
-    for (const auto& device : devices) {
-        std::string wStr = readSysfsFile(device + "/current_link_width");
-        if (wStr.empty())
-            continue;
-        try {
-            int w = std::stoi(wStr);
-            std::string n = device.substr(device.find_last_of('/') + 1);
-            std::string s = readSysfsFile(device + "/current_link_speed");
-            std::string entry = n + " (" + s + " x" + wStr + ")";
-            if (w >= 8)
-                x1devs_wide.push_back(entry);
-            else if (w >= 4)
-                x4devs.push_back(entry);
-            else
-                x1devs.push_back(entry);
-        }
-        catch (...) {
-        }
-    }
-
-    auto report = [&](const std::vector<std::string>& devs, const std::string& label) {
-        if (!devs.empty()) {
-            data.push_back("[PASS] " + label + " devices: " + std::to_string(devs.size()));
-            for (const auto& d : devs)
-                data.push_back("  - " + d);
-        } else {
-            data.push_back("[INFO] No " + label + " devices connected");
-        }
-    };
-    report(x1devs_wide, "x1");
-    report(x4devs, "x4");
-    report(x1devs, "x1");
-
-    int totalActive = static_cast<int>(x1devs_wide.size() + x4devs.size() + x1devs.size());
-    if (!x1devs_wide.empty() && !x4devs.empty())
-        data.push_back("[PASS] Concurrent x8 + x4 operation confirmed");
-    else if (totalActive >= 2)
-        data.push_back("[INFO] Multiple PCIe devices active - concurrent controller operation verified");
-    else if (totalActive == 1)
-        data.push_back("[INFO] Single device only - connect additional PCIe device for full concurrency test");
-    else
-        data.push_back("[WARN] No active PCIe links found");
-
-    // Check kernel log for PCIe errors
-    std::string errOut = executeCommand("dmesg 2>/dev/null | grep -Ei 'pci[e].*error|pci[e].*failed|pci[e].*timeout' | tail -5");
-    if (!errOut.empty()) {
-        data.push_back("[WARN] PCIe issues in dmesg:");
-        std::istringstream iss(errOut);
-        std::string line;
-        while (std::getline(iss, line))
-            if (!line.empty())
-                data.push_back("  " + line);
-    } else {
-        data.push_back("[PASS] No PCIe errors in kernel log");
-    }
-
-    {
-        TestOutput _out;
-        _out.status = hal::Status::PASS;
-        _out.severity = hal::Severity::INFO;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("no PCIe transfer is timed; the link rate alone says nothing about throughput");
 }
 
 /**
@@ -1456,14 +1132,8 @@ TestOutput PcieTesting::testPcieSwitchCompatibility()
         data.push_back("[PASS] PCI bridge(s) enumerated and accessible");
     }
 
-    {
-        TestOutput _out;
-        _out.status = hal::Status::PASS;
-        _out.severity = hal::Severity::INFO;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::measured(switchCount > 0, "no PCIe switch is fitted",
+                                 data);
 }
 
 /**

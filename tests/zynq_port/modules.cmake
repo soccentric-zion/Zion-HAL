@@ -11,8 +11,7 @@ add_zynq_check(poe_hat poe_hat_lib poe_hat_lib poe_hat_lib.h PoeHatTesting
     testPoeHatDetection testPoePowerNegotiation testPowerMonitoring testFanControl testFanSpeed testThermalProtection testVoltageRegulator testPowerDelivery)
 add_zynq_check(camera_module3 camera_module3_lib camera_module3_lib camera_module3_lib.h CameraModule3Testing
     testCameraDetection testSensorResolution testAutofocus testHdrMode testStillCapture testMipiCsiInterface testPixelFormats testVideoStreaming)
-add_zynq_check(pcie pcie_lib pcie_lib pcie_lib.h PcieTesting
-    )
+add_zynq_check(pcie pcie_lib pcie_lib pcie_lib.h PcieTesting testPcieReadBandwidth testPcieWriteBandwidth testPcieX4Bandwidth testConcurrentPcieX8AndX4Operation testPcieSwitchCompatibility)
 add_zynq_check(mcu_interface mcu_interface_lib mcu_interface_lib mcu_interface_lib.h McuInterfaceTesting
     testMcuGpioInterface testMcuDmsInterface testMcuSynchronization testMcuFirmwareOperation)
 add_zynq_check(sense_hat sense_hat_lib sense_hat_lib sense_hat_lib.h SenseHatTesting
