@@ -928,7 +928,6 @@ TestOutput StorageTesting::testStorageEncryptionSupport()
     data.push_back("Full disk encryption requires LUKS2 and cryptsetup in the image.");
 
     if (!cryptSetup && dmCrypt.empty()) {
-        data.push_back("INFO: Install cryptsetup: add cryptsetup to the image");
     }
 
     return hal::zynq::measured(!luksDevs.empty(), "no encrypted volume is open",
