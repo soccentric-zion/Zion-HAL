@@ -122,7 +122,6 @@ TestOutput CameraInterfacesTesting::testMultipleCameraSimultaneousOperation()
     std::vector<std::string> data;
 
     data.push_back("=== Multiple Camera Simultaneous Operation (Zynq UltraScale+ MPSoC) ===");
-    data.push_back("[INFO] Zynq UltraScale+ MPSoC supports up to 16 simultaneous CSI-2 camera streams");
 
     // Enumerate all video nodes
     auto videoDev = getVideoDevices();
