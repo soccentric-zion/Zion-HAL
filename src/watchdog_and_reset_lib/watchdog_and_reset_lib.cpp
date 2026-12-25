@@ -2,11 +2,12 @@
  * @file watchdog_and_reset_lib.cpp
  * @brief Implementation file for WatchdogAndResetTesting class — Zynq UltraScale+ MPSoC
  *        Zion platform watchdog: PL fabric hardware watchdog, exposed as /dev/watchdog0.
- *        Reset reason available via vcgencmd get_throttled and dmesg.
+ *        Reset reason available via dmesg.
  * @author sandesh ghimire
  * @copyright (C) SOCCENTRIC LLC */
 
 #include "watchdog_and_reset_lib.h"
+#include "platform/zynq_board.h"
 #include "../platform_zynq.h"
 
 #include <cerrno>
@@ -96,8 +97,7 @@ TestOutput WatchdogAndResetTesting::testWatchdogTimerFunctionality()
     data.push_back("/dev/watchdog0 present: " + std::string(wdExists ? "yes" : "no"));
 
     if (!wdExists) {
-        data.push_back("INFO: Load watchdog driver: modprobe zynq-wdt or zynq_ps-wdt");
-        data.push_back("INFO: Enable via /boot/firmware/config.txt: dtparam=watchdog=on");
+        data.push_back("INFO: Load watchdog driver: modprobe cadence_wdt");
         {
             TestOutput _out;
             _out.status = hal::Status::SKIPPED; // hardware absent — not verified, not failed
@@ -207,7 +207,7 @@ TestOutput WatchdogAndResetTesting::testWatchdogResetGeneration()
 
     bool wdExists = (access("/dev/watchdog0", F_OK) == 0);
     if (!wdExists) {
-        data.push_back("INFO: /dev/watchdog0 not found. Enable via dtparam=watchdog=on");
+        data.push_back("INFO: /dev/watchdog0 not found. Enable the PS watchdog in the device tree");
         {
             TestOutput _out;
             _out.status = hal::Status::SKIPPED; // hardware absent — not verified, not failed
@@ -300,44 +300,7 @@ TestOutput WatchdogAndResetTesting::testWatchdogInterruptGeneration()
 // ---------------------------------------------------------------------------
 TestOutput WatchdogAndResetTesting::testPoweronReset()
 {
-    std::vector<std::string> data;
-    bool passed = true;
-
-    data.push_back("Power-on reset check (Zion platform)");
-
-    // dmesg may show reset reason
-    std::string dmesgReset = wdRunCmd("dmesg 2>/dev/null | grep -i 'reset\\|reboot\\|power.on' | tail -5");
-    if (!dmesgReset.empty()) data.push_back("dmesg reset events: " + dmesgReset.substr(0, 400));
-
-    // journald last boot reason
-    std::string lastBoot = wdRunCmd("who -b 2>/dev/null");
-    if (!lastBoot.empty()) data.push_back("Last boot: " + lastBoot);
-
-    // systemd-analyze blame for boot time
-    std::string bootTime = wdRunCmd("systemd-analyze 2>/dev/null | head -1");
-    if (!bootTime.empty()) data.push_back("Boot time: " + bootTime);
-
-    // Check vcgencmd for power flags
-    std::string throttled = wdRunCmd("vcgencmd get_throttled 2>/dev/null");
-    if (!throttled.empty()) {
-        data.push_back("vcgencmd throttled: " + throttled);
-        // Bit 16 = 'was under-voltage', Bit 18 = 'was throttled' — indicates brownout/reset
-        unsigned long flags = 0;
-        if (sscanf(throttled.c_str(), "throttled=0x%lx", &flags) == 1) {
-            if (flags & 0x10000) data.push_back("  -> Previous under-voltage event recorded.");
-            if (flags & 0x40000) data.push_back("  -> Previous throttling event recorded.");
-        }
-    }
-
-    data.push_back("PASS: Power-on reset check complete.");
-    {
-        TestOutput _out;
-        _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("Linux does not report the reset cause; read CRL_APB.RESET_REASON on the board");
 }
 
 // ---------------------------------------------------------------------------
@@ -455,47 +418,7 @@ TestOutput WatchdogAndResetTesting::testWatchdogReset()
 // ---------------------------------------------------------------------------
 TestOutput WatchdogAndResetTesting::testThermalReset()
 {
-    std::vector<std::string> data;
-    bool passed = true;
-
-    data.push_back("Thermal reset check (Zion platform)");
-    data.push_back("Zynq PS soft thermal shutdown at " +
-                   std::to_string(ZYNQ_THERMAL_SHUTDOWN_C) + " °C");
-
-    // Check current temperature
-    long long tempMilliC = -1;
-    {
-        std::ifstream f("/sys/class/thermal/thermal_zone0/temp");
-        if (f.is_open()) f >> tempMilliC;
-    }
-    if (tempMilliC > 0)
-        data.push_back("Current SoC temp: " + std::to_string(tempMilliC / 1000.0) + " °C");
-
-    // Check dmesg for thermal shutdown events
-    std::string thermMsg = wdRunCmd("dmesg 2>/dev/null | grep -i 'thermal\\|shutdown\\|overheat' | tail -5");
-    if (!thermMsg.empty()) data.push_back("dmesg thermal: " + thermMsg.substr(0, 300));
-
-    // Check vcgencmd for previous throttle
-    std::string throttled = wdRunCmd("vcgencmd get_throttled 2>/dev/null");
-    if (!throttled.empty()) {
-        data.push_back("Throttle flags: " + throttled);
-        unsigned long flags = 0;
-        if (sscanf(throttled.c_str(), "throttled=0x%lx", &flags) == 1) {
-            if (flags & 0x80000) {
-                data.push_back("  -> Previous soft temperature limit event recorded.");
-            }
-        }
-    }
-
-    data.push_back("PASS: Thermal reset history check complete.");
-    {
-        TestOutput _out;
-        _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("Linux does not report the reset cause; read CRL_APB.RESET_REASON on the board");
 }
 
 // ---------------------------------------------------------------------------
@@ -503,45 +426,7 @@ TestOutput WatchdogAndResetTesting::testThermalReset()
 // ---------------------------------------------------------------------------
 TestOutput WatchdogAndResetTesting::testResetReasonLogging()
 {
-    std::vector<std::string> data;
-    bool passed = true;
-
-    data.push_back("Reset reason logging check (Zion platform)");
-
-    // Check systemd journal for last reboot reason
-    std::string journal = wdRunCmd("journalctl -b -1 --no-pager -q -n 5 2>/dev/null | head -5");
-    if (!journal.empty()) data.push_back("Previous boot log (last 5 lines): " + journal.substr(0, 400));
-
-    std::string reason = wdRunCmd("last reboot 2>/dev/null | head -3");
-    if (!reason.empty()) data.push_back("last reboot: " + reason.substr(0, 200));
-
-    // vcgencmd persistent throttle/power flags
-    std::string throttled = wdRunCmd("vcgencmd get_throttled 2>/dev/null");
-    if (!throttled.empty()) {
-        data.push_back("vcgencmd get_throttled: " + throttled);
-        unsigned long flags = 0;
-        if (sscanf(throttled.c_str(), "throttled=0x%lx", &flags) == 1) {
-            if (flags == 0) data.push_back("  -> Clean boot, no reset events recorded.");
-            if (flags & 0x1)     data.push_back("  -> Active: under-voltage");
-            if (flags & 0x2)     data.push_back("  -> Active: frequency cap");
-            if (flags & 0x4)     data.push_back("  -> Active: throttled");
-            if (flags & 0x8)     data.push_back("  -> Active: soft temperature limit");
-            if (flags & 0x10000) data.push_back("  -> History: under-voltage occurred");
-            if (flags & 0x20000) data.push_back("  -> History: frequency cap occurred");
-            if (flags & 0x40000) data.push_back("  -> History: throttling occurred");
-            if (flags & 0x80000) data.push_back("  -> History: soft temperature limit occurred");
-        }
-    }
-
-    data.push_back("PASS: Reset reason logging check complete.");
-    {
-        TestOutput _out;
-        _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("Linux does not report the reset cause; read CRL_APB.RESET_REASON on the board");
 }
 
 /**
