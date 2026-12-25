@@ -561,7 +561,7 @@ TestOutput StorageTesting::testEmmcWearLeveling()
     std::string cid = storReadFile(MMCBLK_SYSFS + std::string("/device/cid"));
     if (!cid.empty()) data.push_back("CID: " + cid);
 
-    // mmc-utils extcsd dump (available on Pi OS)
+    // mmc-utils extcsd dump (if installed)
     std::string mmcHealth = storRunCmd("mmc extcsd read /dev/mmcblk0 2>/dev/null | grep -i 'pre_eol\\|life'");
     if (!mmcHealth.empty()) {
         data.push_back("MMC extended CSD health: " + mmcHealth);
@@ -653,8 +653,6 @@ TestOutput StorageTesting::testPowerLossProtection()
     if (!e2fsck.empty()) data.push_back("ext4 journal: " + e2fsck);
 
     // Check Zion platform PMIC UPS/power-good
-    std::string psu = storReadFile("/sys/class/power_supply/rpi-psu/online");
-    if (!psu.empty()) data.push_back("Zion platform PSU online: " + psu);
 
     {
         TestOutput _out;
