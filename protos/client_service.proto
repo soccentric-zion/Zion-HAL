@@ -148,7 +148,7 @@ message TestResultBatch {
 // One log line.
 message LogLine {
   string                    run_id    = 1;   // "_system" for non-run logs
-  string                    source    = 2;   // "kernel", "journald", "hal", "client"
+  string                    source    = 2;   // "kernel", "journald", "hal", "client", "file"
   google.protobuf.Timestamp timestamp = 3;
   string                    level     = 4;   // "debug", "info", "warn", "error"
   string                    text      = 5;
