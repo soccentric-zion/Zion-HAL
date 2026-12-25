@@ -9,3 +9,5 @@ add_zynq_check(deep_learning_accelerator deep_learning_accelerator_lib deep_lear
     testDla1Functionality testDlaTopsVerification testDlaThermalBehavior)
 add_zynq_check(poe_hat poe_hat_lib poe_hat_lib poe_hat_lib.h PoeHatTesting
     testPoeHatDetection testPoePowerNegotiation testPowerMonitoring testFanControl testFanSpeed testThermalProtection testVoltageRegulator testPowerDelivery)
+add_zynq_check(camera_module3 camera_module3_lib camera_module3_lib camera_module3_lib.h CameraModule3Testing
+    testCameraDetection testSensorResolution testAutofocus testHdrMode testStillCapture testMipiCsiInterface testPixelFormats testVideoStreaming)

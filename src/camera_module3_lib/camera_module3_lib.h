@@ -16,9 +16,9 @@
  *   - Phase-detection autofocus (PDAF)
  *   - HDR mode (staggered dual-exposure)
  *   - FoV: standard 66° / wide 102° diagonal
- *   - Interface: MIPI CSI-2 2-lane D-PHY → PL fabric Unicam
- *   - V4L2 driver: unicam + zynq-isp
- *   - libcamera pipeline: RPi (Zynq)
+ *   - Interface: MIPI CSI-2 2-lane D-PHY → CSI-2 receiver in the PL
+ *   - V4L2 driver: depends on the PL design
+ *   - Capture pipeline: depends on the PL design
  */
 class CameraModule3Testing : public TestBase
 {
@@ -26,28 +26,28 @@ class CameraModule3Testing : public TestBase
     CameraModule3Testing();
     ~CameraModule3Testing();
 
-    /** @brief Detect IMX708 sensor via libcamera / media-ctl / V4L2 sysfs. */
+    /** @brief Detect IMX708 sensor via V4L2 sysfs. */
     TestOutput testCameraDetection();
 
     /** @brief Verify sensor reports 4608×2592 maximum resolution. */
     TestOutput testSensorResolution();
 
-    /** @brief Check PDAF (phase-detection autofocus) availability via libcamera controls. */
+    /** @brief Check PDAF (phase-detection autofocus) availability on the sensor. */
     TestOutput testAutofocus();
 
     /** @brief Verify HDR mode support (staggered capture / tonemapping). */
     TestOutput testHdrMode();
 
-    /** @brief Attempt a single still capture via libcamera-still or v4l2-ctl. */
+    /** @brief Attempt a single still capture on the board. */
     TestOutput testStillCapture();
 
-    /** @brief Verify MIPI CSI-2 interface via PL fabric Unicam sysfs / dmesg. */
+    /** @brief Verify MIPI CSI-2 interface via the PL CSI-2 receiver. */
     TestOutput testMipiCsiInterface();
 
     /** @brief Check supported pixel formats (RAW10, RGB888, YUV420, etc.). */
     TestOutput testPixelFormats();
 
-    /** @brief Verify camera video streaming at 1080p30 via libcamera-vid. */
+    /** @brief Verify camera video streaming at 1080p30 on the board. */
     TestOutput testVideoStreaming();
 
     std::vector<std::string> getAvailableTests() override;
