@@ -19,37 +19,6 @@
 #include <vector>
 
 // ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-static std::string pwrReadFile(const std::string& path)
-{
-    std::ifstream f(path);
-    if (!f.is_open()) return "";
-    std::string s;
-    std::getline(f, s);
-    return s;
-}
-
-static long long pwrReadInt(const std::string& path)
-{
-    std::string s = pwrReadFile(path);
-    if (s.empty()) return -1LL;
-    try { return std::stoll(s); } catch (...) { return -1LL; }
-}
-
-static std::string pwrRunCmd(const char* cmd)
-{
-    char buf[4096] = {};
-    FILE* pipe = popen(cmd, "r");
-    if (!pipe) return "";
-    size_t n = fread(buf, 1, sizeof(buf) - 1, pipe);
-    pclose(pipe);
-    buf[n] = '\0';
-    while (n > 0 && (buf[n-1] == '\n' || buf[n-1] == '\r')) buf[--n] = '\0';
-    return std::string(buf);
-}
-
-// ---------------------------------------------------------------------------
 // Constructor / Destructor
 // ---------------------------------------------------------------------------
 PowerManagementTesting::PowerManagementTesting()
@@ -65,43 +34,7 @@ PowerManagementTesting::~PowerManagementTesting()
 // ---------------------------------------------------------------------------
 TestOutput PowerManagementTesting::testMaximumPerformanceMode()
 {
-    hal::Metrics metrics;
-    std::vector<std::string> data;
-    bool passed = true;
-
-    data.push_back("Maximum performance mode check (Zion platform CPUfreq governor)");
-
-    // Check governor per core
-    for (int i = 0; i < ZYNQ_CPU_CORES; ++i) {
-        std::string base = "/sys/devices/system/cpu/cpu" + std::to_string(i) + "/cpufreq";
-        std::string gov  = pwrReadFile(base + "/scaling_governor");
-        long long curF   = pwrReadInt(base + "/scaling_cur_freq");
-        long long maxF   = pwrReadInt(base + "/scaling_max_freq");
-        data.push_back("CPU" + std::to_string(i) + " governor=" + gov +
-                       " cur=" + std::to_string(curF / 1000) + " MHz" +
-                       " max=" + std::to_string(maxF / 1000) + " MHz");
-    }
-
-    const long long maxF = pwrReadInt("/sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_max_freq");
-    if (maxF <= 0)
-        return hal::zynq::skipped("the kernel exposes no cpufreq information for the CPUs");
-    hal::report(metrics, "max_frequency_mhz", static_cast<double>(maxF / 1000));
-    data.push_back("cpuinfo_max_freq: " + std::to_string(maxF / 1000) + " MHz");
-
-    // Check GPU governor
-    std::string gpuGov = pwrReadFile("/sys/class/devfreq/devfreq0/governor");
-    if (!gpuGov.empty()) data.push_back("GPU devfreq governor: " + gpuGov);
-
-    data.push_back("PASS: Performance mode check complete.");
-    {
-        TestOutput _out;
-        _out.metrics = metrics;
-        _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("no power state is changed or measured; that would disturb the running board");
 }
 
 // ---------------------------------------------------------------------------
@@ -109,36 +42,7 @@ TestOutput PowerManagementTesting::testMaximumPerformanceMode()
 // ---------------------------------------------------------------------------
 TestOutput PowerManagementTesting::testPoweroptimizedModes()
 {
-    std::vector<std::string> data;
-    bool passed = true;
-
-    data.push_back("Power-optimized modes check (Zion platform CPUfreq + devfreq)");
-
-    // List available governors
-    std::string govs = pwrReadFile("/sys/devices/system/cpu/cpu0/cpufreq/scaling_available_governors");
-    data.push_back("Available CPU governors: " + govs);
-
-    // Check powersave mode
-    bool hasPowersave = govs.find("powersave") != std::string::npos;
-    bool hasOndemand  = govs.find("ondemand")  != std::string::npos; (void)hasOndemand;
-    bool hasSchedutil = govs.find("schedutil")  != std::string::npos;
-    data.push_back("powersave: " + std::string(hasPowersave ? "available" : "not available"));
-    data.push_back("schedutil: " + std::string(hasSchedutil ? "available (recommended)" : "not available"));
-
-    // Check current min freq
-    long long minF = pwrReadInt("/sys/devices/system/cpu/cpu0/cpufreq/scaling_min_freq");
-    data.push_back("Current min_freq: " + std::to_string(minF / 1000) + " MHz");
-
-    data.push_back("Set powersave: echo powersave > /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor");
-    data.push_back("PASS: Power-optimized modes check complete.");
-    {
-        TestOutput _out;
-        _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("no power state is changed or measured; that would disturb the running board");
 }
 
 // ---------------------------------------------------------------------------
@@ -158,30 +62,7 @@ TestOutput PowerManagementTesting::testIdlePowerConsumption()
 // ---------------------------------------------------------------------------
 TestOutput PowerManagementTesting::testSleepStates()
 {
-    std::vector<std::string> data;
-    bool passed = true;
-
-    data.push_back("Sleep/suspend states check (Zion platform)");
-
-    std::string availMem = pwrReadFile("/sys/power/mem_sleep");
-    data.push_back("mem_sleep (available): " + (availMem.empty() ? "not available" : availMem));
-
-    std::string pmState = pwrReadFile("/sys/power/state");
-    data.push_back("Available power states: " + (pmState.empty() ? "not available" : pmState));
-
-    data.push_back("Zion platform suspend-to-RAM: limited — depends on the PMU firmware");
-    data.push_back("Zion platform power-off: sudo halt / sudo poweroff");
-    data.push_back("Wake from halt via: GPIO, USB, network (WoL), or external power cycle.");
-
-    data.push_back("PASS: Sleep state check complete.");
-    {
-        TestOutput _out;
-        _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("no power state is changed or measured; that would disturb the running board");
 }
 
 // ---------------------------------------------------------------------------
@@ -189,40 +70,7 @@ TestOutput PowerManagementTesting::testSleepStates()
 // ---------------------------------------------------------------------------
 TestOutput PowerManagementTesting::testPowerStateTransitions()
 {
-    std::vector<std::string> data;
-    bool passed = true;
-
-    data.push_back("Power state transition check (Zion platform)");
-    data.push_back("NOTE: Test does NOT trigger state transitions.");
-
-    // Check cpuidle transitions
-    for (int i = 0; i < 2; ++i) {  // just first 2 cores for brevity
-        std::string base = "/sys/devices/system/cpu/cpu" + std::to_string(i) + "/cpuidle";
-        for (int s = 0; s < 4; ++s) {
-            std::string sbase = base + "/state" + std::to_string(s);
-            std::string name  = pwrReadFile(sbase + "/name");
-            if (name.empty()) break;
-            long long latency = pwrReadInt(sbase + "/latency");
-            long long power   = pwrReadInt(sbase + "/power");
-            data.push_back("CPU" + std::to_string(i) + " " + name +
-                           ": latency=" + std::to_string(latency) + "µs" +
-                           " power=" + std::to_string(power) + "mW");
-        }
-    }
-
-    // Check PM QoS
-    bool pmQos = (access("/sys/devices/system/cpu/cpu0/power/pm_qos_latency_ns", F_OK) == 0);
-    data.push_back("PM QoS latency: " + std::string(pmQos ? "available" : "not found"));
-
-    data.push_back("PASS: Power state transition check complete.");
-    {
-        TestOutput _out;
-        _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("no power state is changed or measured; that would disturb the running board");
 }
 
 // ---------------------------------------------------------------------------
@@ -230,32 +78,7 @@ TestOutput PowerManagementTesting::testPowerStateTransitions()
 // ---------------------------------------------------------------------------
 TestOutput PowerManagementTesting::testWakeupSources()
 {
-    std::vector<std::string> data;
-    bool passed = true;
-
-    data.push_back("Wakeup sources check (Zion platform)");
-
-    std::string wakeup = pwrRunCmd("cat /sys/bus/platform/drivers/gpio-keys/*/power/wakeup 2>/dev/null");
-    if (!wakeup.empty()) data.push_back("GPIO wakeup: " + wakeup);
-
-    // Check USB wakeup
-    std::string usbWakeup = pwrRunCmd("cat /sys/bus/usb/devices/*/power/wakeup 2>/dev/null | head -5");
-    if (!usbWakeup.empty()) data.push_back("USB wakeup devices: " + usbWakeup.substr(0, 200));
-
-    // Network WoL
-    std::string wol = pwrRunCmd("ethtool eth0 2>/dev/null | grep -i 'wake'");
-    if (!wol.empty()) data.push_back("Ethernet WoL: " + wol);
-
-    data.push_back("Zion platform wakeup sources: GPIO (J8 header), USB devices, Ethernet WoL, RTC alarm");
-    data.push_back("PASS: Wakeup sources check complete.");
-    {
-        TestOutput _out;
-        _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("no power state is changed or measured; that would disturb the running board");
 }
 
 // ---------------------------------------------------------------------------
@@ -263,30 +86,7 @@ TestOutput PowerManagementTesting::testWakeupSources()
 // ---------------------------------------------------------------------------
 TestOutput PowerManagementTesting::testPowerButtonFunctionality()
 {
-    std::vector<std::string> data;
-    bool passed = true;
-
-    data.push_back("Power button check (Zion platform)");
-    data.push_back("Zion platform has a power button connector (J2) — 2-pin header near micro-HDMI.");
-
-    // Check input events
-    std::string powerBtn = pwrRunCmd("grep -r 'power\\|button' /sys/class/input/*/device/name 2>/dev/null | head -5");
-    if (!powerBtn.empty()) data.push_back("Power button input: " + powerBtn);
-
-    // Check power-button driver
-    std::string dmesgPwr = pwrRunCmd("dmesg 2>/dev/null | grep -i 'power.*button\\|pwrbtn' | head -3");
-    if (!dmesgPwr.empty()) data.push_back("dmesg: " + dmesgPwr.substr(0, 200));
-
-    data.push_back("Zion platform power button: short press = soft shutdown, long press = hard power off.");
-    data.push_back("PASS: Power button check complete.");
-    {
-        TestOutput _out;
-        _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("needs hands or instruments on the board");
 }
 
 // ---------------------------------------------------------------------------
@@ -371,27 +171,7 @@ TestOutput PowerManagementTesting::testUndervoltageProtection()
 // ---------------------------------------------------------------------------
 TestOutput PowerManagementTesting::testOvercurrentProtection()
 {
-    std::vector<std::string> data;
-    bool passed = true;
-
-    data.push_back("Overcurrent protection check (Zion platform)");
-    data.push_back("Zion platform USB-C input: polyfuse or USB PD current limiting.");
-    data.push_back("Zion platform GPIO header 5V output: protected by polyfuse (~2A).");
-    data.push_back("USB-A 5V power: each port limited to 600mA by default.");
-
-    // Check USB current limit
-    std::string usbCur = pwrRunCmd("cat /sys/bus/usb/devices/*/bMaxPower 2>/dev/null | head -5");
-    if (!usbCur.empty()) data.push_back("USB bMaxPower: " + usbCur.substr(0, 100));
-
-    data.push_back("PASS: Overcurrent protection check complete.");
-    {
-        TestOutput _out;
-        _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("needs hands or instruments on the board");
 }
 
 // ---------------------------------------------------------------------------
@@ -435,39 +215,7 @@ TestOutput PowerManagementTesting::testPowerEfficiencyCalculation()
 // ---------------------------------------------------------------------------
 TestOutput PowerManagementTesting::testBatteryCharging()
 {
-    std::vector<std::string> data;
-    bool passed = true;
-
-    data.push_back("Battery charging check (Zion platform)");
-    data.push_back("Zion platform does NOT have a battery charging circuit.");
-    data.push_back("Zion platform is a single-board computer powered by USB-C PD (5V input only).");
-
-    // Check if any UPS/battery HAT is attached
-    static const char* const battPaths[] = {"/sys/class/power_supply/BAT0",
-                                              "/sys/class/power_supply/battery",
-                                              "/sys/class/power_supply/axp20x-battery"};
-    bool battPresent = false;
-    for (const char* path : battPaths) {
-        if (access(path, F_OK) == 0) {
-            battPresent = true;
-            data.push_back("Battery HAT detected: " + std::string(path));
-            std::string status = pwrReadFile(std::string(path) + "/status");
-            data.push_back("  Status: " + status);
-            long long cap = pwrReadInt(std::string(path) + "/capacity");
-            if (cap >= 0) data.push_back("  Capacity: " + std::to_string(cap) + "%");
-        }
-    }
-
-    if (!battPresent) data.push_back("No battery HAT detected. Charging N/A on bare Zion platform.");
-    data.push_back("PASS: Battery check complete.");
-    {
-        TestOutput _out;
-        _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("needs hands or instruments on the board");
 }
 
 // ---------------------------------------------------------------------------
@@ -475,38 +223,7 @@ TestOutput PowerManagementTesting::testBatteryCharging()
 // ---------------------------------------------------------------------------
 TestOutput PowerManagementTesting::testUpsFunctionality()
 {
-    std::vector<std::string> data;
-    bool passed = true;
-
-    data.push_back("UPS functionality check (Zion platform)");
-    data.push_back("Zion platform does not have built-in UPS. UPS requires external HAT.");
-
-    // Check for UPS devices
-    static const char* const upsPaths[] = {"/sys/class/power_supply/UPS0",
-                                            "/sys/class/power_supply/ups"};
-    bool upsFound = false;
-    for (const char* path : upsPaths) {
-        if (access(path, F_OK) == 0) {
-            upsFound = true;
-            std::string status = pwrReadFile(std::string(path) + "/status");
-            data.push_back("UPS detected: " + std::string(path) + " status=" + status);
-        }
-    }
-
-    // Check NUT (Network UPS Tools)
-    bool nut = (access("/usr/bin/upsc", F_OK) == 0) || (access("/usr/sbin/upsd", F_OK) == 0);
-    data.push_back("NUT (Network UPS Tools): " + std::string(nut ? "installed" : "not installed"));
-
-    if (!upsFound) data.push_back("No UPS detected. Attach a UPS HAT for power backup.");
-    data.push_back("PASS: UPS check complete.");
-    {
-        TestOutput _out;
-        _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("needs hands or instruments on the board");
 }
 
 /**
