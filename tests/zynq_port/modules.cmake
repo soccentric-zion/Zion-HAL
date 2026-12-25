@@ -15,3 +15,5 @@ add_zynq_check(pcie pcie_lib pcie_lib pcie_lib.h PcieTesting
     )
 add_zynq_check(mcu_interface mcu_interface_lib mcu_interface_lib mcu_interface_lib.h McuInterfaceTesting
     testMcuGpioInterface)
+add_zynq_check(sense_hat sense_hat_lib sense_hat_lib sense_hat_lib.h SenseHatTesting
+    testSenseHatDetection)

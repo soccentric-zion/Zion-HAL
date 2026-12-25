@@ -16,6 +16,7 @@
  */
 
 #include "sense_hat_lib.h"
+#include "platform/zynq_board.h"
 #include "../platform_zynq.h"
 
 #include <array>
@@ -87,56 +88,7 @@ SenseHatTesting::~SenseHatTesting() {}
  */
 TestOutput SenseHatTesting::testSenseHatDetection()
 {
-    std::vector<std::string> data;
-    data.push_back("=== Sense HAT Detection (Zion platform I2C-1) ===");
-
-    bool i2c1 = shPathExists("/dev/i2c-1");
-    data.push_back(i2c1 ? "[PASS] /dev/i2c-1 present"
-                        : "[WARN] /dev/i2c-1 absent — enable with dtparam=i2c_arm=on");
-
-    // Check overlay loaded
-    std::string cmdline = shReadFile("/boot/firmware/config.txt");
-    bool overlayLoaded = !shRunCmd("dtoverlay -l 2>/dev/null | grep -c 'sense'").empty();
-    (void)overlayLoaded;
-    bool senseFb = shPathExists("/dev/fb1") || !shRunCmd("lsmod | grep -c 'rpi_sense_fb'").empty();
-    data.push_back(senseFb ? "[PASS] rpi-sense-fb module / /dev/fb1 present"
-                           : "[INFO] rpi-sense-fb not loaded (add dtoverlay=rpi-sense-hat to config.txt)");
-
-    // Sense HAT I2C addresses
-    struct { const char* name; const char* addr; } addrs[] = {
-        {"HTS221 (humidity/temp)",  "5c"},
-        {"LPS25H (pressure)",       "5f"},
-        {"LSM9DS1 accel",           "1c"},
-        {"LSM9DS1 gyro",            "6a"},
-        {"LSM9DS1 mag",             "1e"},
-        {"ATtiny88 (LED/joystick)", "46"},
-    };
-    bool anyFound = false;
-    if (i2c1)
-    {
-        std::string scan = shRunCmd("i2cdetect -y 1 2>/dev/null");
-        for (auto& a : addrs)
-        {
-            bool found = scan.find(a.addr) != std::string::npos;
-            data.push_back(std::string(found ? "[PASS] " : "[INFO] ") +
-                           a.name + " @ 0x" + a.addr +
-                           (found ? " detected" : " not found"));
-            if (found) anyFound = true;
-        }
-    }
-    else
-    {
-        data.push_back("[INFO] Skipping I2C scan (bus not available)");
-    }
-
-    {
-        TestOutput _out;
-        _out.status = (anyFound || senseFb) ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = (anyFound || senseFb) ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("the Sense HAT needs a 40-pin header whose I2C bus on Kria depends on the carrier and PL design; confirm it on the board");
 }
 
 /**
