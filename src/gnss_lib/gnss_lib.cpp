@@ -11,6 +11,7 @@
  */
 
 #include "gnss_lib.h"
+#include "platform/zynq_board.h"
 #include "../platform_zynq.h"
 
 #include <array>
@@ -145,14 +146,8 @@ TestOutput GnssTesting::testGlonassSupport()
         data.push_back("[INFO] UBX MON-GNSS:\n" + ubxInfo);
 
     data.push_back("[INFO] Multi-constellation GNSS requires u-blox M10 or equivalent module");
-    {
-        TestOutput _out;
-        _out.status = hal::Status::PASS;
-        _out.severity = hal::Severity::INFO;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::measured(!glgsv.empty(), "no GLONASS sentence from a GNSS receiver",
+                                 data);
 }
 
 /**
@@ -170,14 +165,8 @@ TestOutput GnssTesting::testGalileoSupport()
         data.push_back("[INFO] No Galileo sentence (module absent or Galileo not enabled)");
 
     data.push_back("[INFO] Galileo support requires u-blox M10 / ZED-F9P or equivalent");
-    {
-        TestOutput _out;
-        _out.status = hal::Status::PASS;
-        _out.severity = hal::Severity::INFO;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::measured(!gagsv.empty(), "no Galileo sentence from a GNSS receiver",
+                                 data);
 }
 
 /**
@@ -195,14 +184,8 @@ TestOutput GnssTesting::testBeidouSupport()
         data.push_back("[INFO] No BeiDou sentence");
 
     data.push_back("[INFO] BeiDou support requires multi-constellation module");
-    {
-        TestOutput _out;
-        _out.status = hal::Status::PASS;
-        _out.severity = hal::Severity::INFO;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::measured(!gbgsv.empty(), "no BeiDou sentence from a GNSS receiver",
+                                 data);
 }
 
 /**
@@ -210,7 +193,9 @@ TestOutput GnssTesting::testBeidouSupport()
  */
 TestOutput GnssTesting::testPositionAccuracy()
 {
+    hal::Metrics metrics;
     std::vector<std::string> data;
+    double readHdop = -1;
     data.push_back("=== GNSS Position Accuracy (Zion platform) ===");
 
     // GGA field 8 = HDOP, field 9 = altitude
@@ -228,6 +213,8 @@ TestOutput GnssTesting::testPositionAccuracy()
             {
                 data.push_back("[INFO] HDOP: " + token);
                 double hdop = std::stod(token);
+                readHdop = hdop;
+                hal::report(metrics, "hdop", hdop);
                 data.push_back(hdop < 2.0 ? "[PASS] HDOP < 2.0 (good accuracy)"
                                            : "[WARN] HDOP >= 2.0 (poor geometry)");
             }
@@ -240,14 +227,9 @@ TestOutput GnssTesting::testPositionAccuracy()
     }
 
     data.push_back("[INFO] Typical L1 single-band accuracy: 2–5 m CEP; RTK: <10 cm");
-    {
-        TestOutput _out;
-        _out.status = hal::Status::PASS;
-        _out.severity = hal::Severity::INFO;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    if (readHdop < 0)
+        return hal::zynq::measured(false, "no HDOP from a GNSS receiver", data, metrics);
+    return hal::zynq::verdict(readHdop < 2.0, data, metrics);
 }
 
 /**
@@ -271,14 +253,8 @@ TestOutput GnssTesting::testTimetofirstfix()
         data.push_back("[INFO] Cold TTFF: ~30–60 s; warm: ~5–15 s; hot: ~1–3 s");
     }
 
-    {
-        TestOutput _out;
-        _out.status = hal::Status::PASS;
-        _out.severity = hal::Severity::INFO;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::measured(false, "time to first fix needs a cold start of the receiver",
+                                 data);
 }
 
 /**
@@ -288,6 +264,7 @@ TestOutput GnssTesting::testGnssAntennaConnection()
 {
     hal::Metrics metrics;
     std::vector<std::string> data;
+    int satellites = -1;
     data.push_back("=== GNSS Antenna Connection (Zion platform) ===");
 
     // Check satellite count from GSV sentence
@@ -303,6 +280,7 @@ TestOutput GnssTesting::testGnssAntennaConnection()
             if (idx == 3 && !token.empty())
             {
                 int svCount = std::stoi(token);
+                satellites = svCount;
                 hal::report(metrics, "satellite_count", static_cast<double>(svCount));
                 data.push_back("[INFO] Satellites in view: " + std::to_string(svCount));
                 data.push_back(svCount >= 4 ? "[PASS] Antenna receiving signal from " +
@@ -322,15 +300,9 @@ TestOutput GnssTesting::testGnssAntennaConnection()
     if (!ubxMon.empty())
         data.push_back("[INFO] UBX antenna status: " + ubxMon);
 
-    {
-        TestOutput _out;
-        _out.metrics = metrics;
-        _out.status = hal::Status::PASS;
-        _out.severity = hal::Severity::INFO;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    if (satellites < 0)
+        return hal::zynq::measured(false, "no satellite data from a GNSS receiver", data, metrics);
+    return hal::zynq::verdict(satellites >= 4, data, metrics);
 }
 
 /**
@@ -362,14 +334,8 @@ TestOutput GnssTesting::testAgpsFunctionality()
     data.push_back(netCheck == "1" ? "[PASS] Internet reachable (AGPS download possible)"
                                    : "[INFO] Internet not reachable — offline AGPS only");
 
-    {
-        TestOutput _out;
-        _out.status = hal::Status::PASS;
-        _out.severity = hal::Severity::INFO;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::measured(false, "assisted GNSS is not exercised, only the installed tools are listed",
+                                 data);
 }
 
 /**
