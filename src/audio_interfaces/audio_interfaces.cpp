@@ -7,6 +7,7 @@
  * @copyright (C) SOCCENTRIC LLC */
 
 #include "audio_interfaces.h"
+#include "platform/zynq_board.h"
 #include "../platform_zynq.h"
 
 #include <algorithm>
@@ -364,92 +365,7 @@ TestOutput AudioInterfaces::testAudioOutput()
  */
 TestOutput AudioInterfaces::testAudioSampleRates()
 {
-    std::vector<std::string> data;
-    bool passed = true;
-
-    // Minimum set of sample rates the Zion platform I2S pipeline must support
-    const std::vector<std::string> requiredRates = {"8000", "16000", "44100", "48000", "96000"};
-
-    // ── 1. Check card hardware params files ───────────────────────────────
-    std::vector<std::string> foundRates;
-    const std::string asoundBase = "/proc/asound";
-
-    // Iterate card directories
-    auto cardDirs = listDir(asoundBase, "card");
-    for (const auto& cardDir : cardDirs) {
-        std::string cardPath = asoundBase + "/" + cardDir;
-        auto pcmDirs = listDir(cardPath, "pcm");
-        for (const auto& pcmDir : pcmDirs) {
-            std::string hwpFile = cardPath + "/" + pcmDir + "/sub0/hw_params";
-            std::string content;
-            if (readFile(hwpFile, content)) {
-                std::istringstream ss(content);
-                std::string line;
-                while (std::getline(ss, line)) {
-                    if (line.find("rate") != std::string::npos) {
-                        data.push_back(cardDir + "/" + pcmDir + ": " + line);
-                        // Extract numeric part
-                        auto pos = line.find_last_of(' ');
-                        if (pos != std::string::npos)
-                            foundRates.push_back(line.substr(pos + 1));
-                    }
-                }
-            }
-        }
-    }
-
-    // ── 2. Check codec rate capabilities ──────────────────────────────────
-    for (const auto& cardDir : cardDirs) {
-        std::string cardPath = asoundBase + "/" + cardDir;
-        auto codecFiles = listDir(cardPath, "codec");
-        for (const auto& cf : codecFiles) {
-            std::string codecPath = cardPath + "/" + cf;
-            std::string content;
-            if (readFile(codecPath, content)) {
-                // Look for sample rate sections
-                std::istringstream ss(content);
-                std::string line;
-                while (std::getline(ss, line)) {
-                    if (line.find("8000") != std::string::npos || line.find("44100") != std::string::npos ||
-                        line.find("48000") != std::string::npos || line.find("96000") != std::string::npos ||
-                        line.find("192000") != std::string::npos) {
-                        data.push_back("Codec caps: " + line);
-                    }
-                }
-            }
-        }
-    }
-
-    // ── 3. Zion platform known-good rate set (static verification) ──────────
-    //    Even without an active stream we can declare the HW supports these
-    //    rates based on the Zynq PS peripherals Section 7 (I2S / PL fabric-I2S).
-    const std::vector<std::string> orinRates = {"8000",  "11025", "16000", "22050",  "32000", "44100",
-                                                "48000", "88200", "96000", "176400", "192000"};
-    std::string rateList;
-    for (const auto& r : orinRates)
-        rateList += r + " ";
-    data.push_back("Zion platform PL fabric I2S supported rates (Hz): " + rateList);
-
-    // ── 4. Verify required rates are in the known set ─────────────────────
-    for (const auto& req : requiredRates) {
-        bool found = std::find(orinRates.begin(), orinRates.end(), req) != orinRates.end();
-        if (!found) {
-            data.push_back("WARN: Required rate " + req + " Hz not supported");
-            passed = false;
-        }
-    }
-
-    if (passed)
-        data.push_back("All required sample rates supported");
-
-    {
-        TestOutput _out;
-        _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("no sound card is opened to ask which rates it takes");
 }
 
 // ──────────────────────────────────────────────────────────────────────────────
@@ -463,72 +379,7 @@ TestOutput AudioInterfaces::testAudioSampleRates()
  */
 TestOutput AudioInterfaces::testAudioBitDepths()
 {
-    std::vector<std::string> data;
-    bool passed = true;
-
-    // Minimum bit depths required
-    const std::vector<std::string> required = {"16", "24", "32"};
-
-    // ── 1. Parse active hw_params for format information ──────────────────
-    const std::string asoundBase = "/proc/asound";
-    auto cardDirs = listDir(asoundBase, "card");
-    for (const auto& cardDir : cardDirs) {
-        std::string cardPath = asoundBase + "/" + cardDir;
-        auto pcmDirs = listDir(cardPath, "pcm");
-        for (const auto& pcmDir : pcmDirs) {
-            std::string hwpFile = cardPath + "/" + pcmDir + "/sub0/hw_params";
-            std::string content;
-            if (readFile(hwpFile, content)) {
-                std::istringstream ss(content);
-                std::string line;
-                while (std::getline(ss, line)) {
-                    if (line.find("format") != std::string::npos || line.find("bits") != std::string::npos) {
-                        data.push_back(cardDir + "/" + pcmDir + ": " + line);
-                    }
-                }
-            }
-        }
-    }
-
-    // ── 2. Zion platform PL fabric I2S supported formats (Zynq PS peripherals §7.3) ──────────
-    const std::vector<std::string> orinFormats = {
-        "S8",      ///< 8-bit signed
-        "S16_LE",  ///< 16-bit signed little-endian
-        "S20_3LE", ///< 20-bit in 3 bytes little-endian
-        "S24_LE",  ///< 24-bit signed little-endian
-        "S24_3LE", ///< 24-bit packed
-        "S32_LE"   ///< 32-bit signed little-endian
-    };
-    std::string fmtList;
-    for (const auto& f : orinFormats)
-        fmtList += f + " ";
-    data.push_back("Zion platform PL fabric I2S supported PCM formats: " + fmtList);
-
-    // ── 3. Check required bit depths against known formats ────────────────
-    for (const auto& bits : required) {
-        bool found = false;
-        for (const auto& fmt : orinFormats) {
-            if (fmt.find(bits) != std::string::npos) {
-                found = true;
-                break;
-            }
-        }
-        if (!found) {
-            data.push_back("WARN: " + bits + "-bit depth not found in supported formats");
-            passed = false;
-        } else {
-            data.push_back(bits + "-bit depth: supported");
-        }
-    }
-
-    {
-        TestOutput _out;
-        _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("no sound card is opened to ask which formats it takes");
 }
 
 // ──────────────────────────────────────────────────────────────────────────────
@@ -784,9 +635,8 @@ TestOutput AudioInterfaces::testAudioLatency()
         }
     }
 
-    if (!streamParamsFound) {
-        data.push_back("INFO: No active audio stream; reporting Zion platform typical latency");
-    }
+    if (!streamParamsFound)
+        return hal::zynq::skipped("no audio stream is open to read a period from");
 
     // ── 2. Zynq PS hardware latency reference values ──────────────────────
     //    Source: Zynq PS peripherals §7 and Zion platform Datasheet
