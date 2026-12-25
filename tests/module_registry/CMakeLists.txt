@@ -6,6 +6,12 @@ add_test(NAME test_module_registry_install
         -DDATADIR=${CMAKE_INSTALL_DATADIR}
         -P ${CMAKE_CURRENT_SOURCE_DIR}/check_install.cmake)
 
+# Users of the proto server library need the HAL headers on their include path.
+get_target_property(server_includes hal_protos_server INTERFACE_INCLUDE_DIRECTORIES)
+if(NOT "${CMAKE_SOURCE_DIR}/src" IN_LIST server_includes)
+    message(FATAL_ERROR "hal_protos_server does not export ${CMAKE_SOURCE_DIR}/src")
+endif()
+
 # Checks that the module list in protos/registry can be read.
 # yaml-cpp is only needed for this test, so the HAL still builds without it.
 find_package(yaml-cpp QUIET)
