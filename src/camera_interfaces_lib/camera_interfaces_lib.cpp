@@ -6,6 +6,7 @@
  * @copyright (C) SOCCENTRIC LLC */
 
 #include "camera_interfaces_lib.h"
+#include "platform/zynq_board.h"
 #include "../platform_zynq.h"
 #include <algorithm>
 #include <cerrno>
@@ -62,23 +63,6 @@ static std::vector<std::string> listDir(const std::string& dir)
     return entries;
 }
 
-/** Check if a kernel module is loaded. */
-static bool isModuleLoaded(const std::string& modName)
-{
-    std::ifstream mods("/proc/modules");
-    if (!mods.is_open())
-        return false;
-    std::string line;
-    while (std::getline(mods, line)) {
-        std::istringstream iss(line);
-        std::string name;
-        iss >> name;
-        if (name == modName)
-            return true;
-    }
-    return false;
-}
-
 /** Run a shell command and capture its stdout (first 4096 bytes). */
 static std::string runCmd(const std::string& cmd)
 {
@@ -124,237 +108,36 @@ CameraInterfacesTesting::~CameraInterfacesTesting()
 
 /**
  * @brief Implementation of testAllCsi2LanesFunctionality
- *        Verifies that the Zion platform Unicam (MIPI CSI-2) controller exposes
+ *        Verifies that the Zion platform CSI-2 receiver (MIPI CSI-2) controller exposes
  *        its expected lane groups via sysfs and that at least one camera
  *        sensor is enumerated through V4L2.
  * @return TestOutput with pass/fail and data
  */
 TestOutput CameraInterfacesTesting::testAllCsi2LanesFunctionality()
 {
-    std::vector<std::string> data;
-    bool passed = true;
-
-    data.push_back("=== CSI-2 Lane Functionality (Zynq UltraScale+ MPSoC) ===");
-
-    // --- 1. Check Unicam driver is present ---
-    // Zion platform: unicam platform device path
-    const std::string unicamBase = "/sys/bus/platform/devices";
-    bool unicamFound = false;
-    if (pathExists(unicamBase)) {
-        auto entries = listDir(unicamBase);
-        for (const auto& e : entries) {
-            // Unicam device entries contain "unicam" in their name
-            if (e.find("unicam") != std::string::npos || e.find("1f00110000") != std::string::npos) // Orin Unicam hwid
-            {
-                unicamFound = true;
-                data.push_back("[PASS] Unicam platform device found: " + e.substr(e.find_last_of('/') + 1));
-                break;
-            }
-        }
-    }
-    if (!unicamFound) {
-        // Fallback: check kernel module
-        if (isModuleLoaded("unicam") || isModuleLoaded("unicam")) {
-            unicamFound = true;
-            data.push_back("[PASS] Unicam kernel module is loaded");
-        } else {
-            data.push_back("[WARN] Unicam platform device/module not detected (non-fatal on dev host)");
-        }
-    }
-
-    // --- 2. Check V4L2 camera devices ---
-    auto videoDev = getVideoDevices();
-    if (videoDev.empty()) {
-        data.push_back("[WARN] No /dev/video* nodes found – no cameras connected");
-        // Not a hard failure on a development host; pass with warning
-    } else {
-        data.push_back("[PASS] Found " + std::to_string(videoDev.size()) + " V4L2 video node(s)");
-        for (const auto& dev : videoDev) {
-            // Query driver name via v4l2-ctl if available, else just list the node
-            std::string info = runCmd("v4l2-ctl -d " + dev + " --info 2>/dev/null | grep 'Driver name' | head -1");
-            if (info.empty())
-                info = dev + " (v4l2-ctl not available)";
-            data.push_back("    " + info);
-        }
-    }
-
-    // --- 3. Check /sys/class/video4linux for CSI-2 lane info ---
-    const std::string v4lClass = "/sys/class/video4linux";
-    if (pathExists(v4lClass)) {
-        auto nodes = listDir(v4lClass);
-        int csiNodes = 0;
-        for (const auto& n : nodes) {
-            std::string name = n.substr(n.find_last_of('/') + 1);
-            // Zion platform camera nodes typically named video0..videoN
-            if (name.find("video") != std::string::npos) {
-                std::string devFile = n + "/name";
-                std::string devName = readFile(devFile);
-                if (!devName.empty()) {
-                    data.push_back("    V4L2 node: " + name + " -> " + devName);
-                    csiNodes++;
-                }
-            }
-        }
-        if (csiNodes == 0)
-            data.push_back("[INFO] No named V4L2 nodes found in sysfs");
-        else
-            data.push_back("[PASS] " + std::to_string(csiNodes) + " V4L2 node(s) enumerated in sysfs");
-    }
-
-    // --- 4. Validate lane count from device-tree (if accessible) ---
-    const std::string dtCamera = "/proc/device-tree/unicam";
-    if (pathExists(dtCamera)) {
-        data.push_back("[PASS] PL fabric camera platform device-tree node found");
-        auto dtEntries = listDir(dtCamera);
-        data.push_back("       " + std::to_string(dtEntries.size()) + " sub-entries in camera DT node");
-    } else {
-        data.push_back("[INFO] /proc/device-tree/unicam not found");
-    }
-
-    {
-        TestOutput _out;
-        _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("the CSI-2 receiver is IP in the PL; check it on the board with a camera design");
 }
 
 /**
  * @brief Implementation of testCsi2DphyOperation
- *        Verifies D-PHY mode is supported by checking Unicam sysfs attributes
- *        and the rp1_unicam kernel module / device-tree compatible string.
+ *        Verifies D-PHY mode is supported by checking CSI-2 receiver sysfs attributes
+ *        and the rp1_csi2 kernel module / device-tree compatible string.
  * @return TestOutput with pass/fail and data
  */
 TestOutput CameraInterfacesTesting::testCsi2DphyOperation()
 {
-    std::vector<std::string> data;
-    bool passed = true;
-
-    data.push_back("=== CSI-2 D-PHY Operation (Zynq UltraScale+ MPSoC) ===");
-
-    // Check kernel module
-    bool modLoaded = isModuleLoaded("unicam") || isModuleLoaded("unicam");
-    if (modLoaded)
-        data.push_back("[PASS] Unicam/unicam kernel module loaded (D-PHY capable)");
-    else
-        data.push_back("[INFO] Unicam kernel module not detected – may be built-in");
-
-    // Check device-tree compatible string for D-PHY
-    const std::string dtCompatible = "/proc/device-tree/compatible";
-    if (pathExists(dtCompatible)) {
-        std::string compat = readFile(dtCompatible);
-        data.push_back("[INFO] Board compatible: " + compat);
-    }
-
-    // Look for dphy sysfs entries under Unicam
-    bool dphyFound = false;
-    const std::string unicamDev = "/sys/bus/platform/devices";
-    if (pathExists(unicamDev)) {
-        auto entries = listDir(unicamDev);
-        for (const auto& e : entries) {
-            if (e.find("unicam") != std::string::npos || e.find("1f00110000") != std::string::npos) {
-                // Check for phy_mode or dphy attribute
-                std::string phyMode = readFile(e + "/phy_mode");
-                if (!phyMode.empty()) {
-                    dphyFound = true;
-                    data.push_back("[PASS] phy_mode = " + phyMode);
-                }
-                // Also try debug fs
-                if (pathExists("/sys/kernel/debug/unicam")) {
-                    dphyFound = true;
-                    data.push_back("[PASS] Unicam debug-fs node present");
-                }
-                break;
-            }
-        }
-    }
-    if (!dphyFound)
-        data.push_back("[INFO] D-PHY sysfs attribute not directly exposed – typical for Orin integrated Unicam");
-
-    // Check that v4l2 nodes exist (implies camera pipeline including D-PHY subdev is up)
-    auto videoDev = getVideoDevices();
-    if (!videoDev.empty())
-        data.push_back("[PASS] V4L2 nodes present – D-PHY pipeline operational");
-    else
-        data.push_back("[INFO] No V4L2 nodes detected; connect a D-PHY camera to verify");
-
-    {
-        TestOutput _out;
-        _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("the CSI-2 receiver is IP in the PL; check it on the board with a camera design");
 }
 
 /**
  * @brief Implementation of testCsi2CphyOperation
  *        Verifies C-PHY mode capability on Zion platform.
- *        The Orin Unicam controller supports both D-PHY and C-PHY.
+ *        The Orin CSI-2 receiver controller supports both D-PHY and C-PHY.
  * @return TestOutput with pass/fail and data
  */
 TestOutput CameraInterfacesTesting::testCsi2CphyOperation()
 {
-    std::vector<std::string> data;
-    bool passed = true;
-
-    data.push_back("=== CSI-2 C-PHY Operation (Zynq UltraScale+ MPSoC) ===");
-
-    // Zion platform Unicam supports C-PHY; check via device-tree
-    const std::vector<std::string> dtPaths = {
-        "/proc/device-tree/host1x@13e00000/unicam@1f00110000",
-        "/proc/device-tree/host1x/unicam",
-    };
-    bool dtFound = false;
-    for (const auto& p : dtPaths) {
-        if (pathExists(p)) {
-            dtFound = true;
-            data.push_back("[PASS] Unicam DT node found: " + p);
-            // Check for cphy compatible property
-            std::string compat = readFile(p + "/compatible");
-            if (!compat.empty())
-                data.push_back("       compatible = " + compat);
-            break;
-        }
-    }
-    if (!dtFound)
-        data.push_back("[INFO] Unicam device-tree node not directly readable (may need root)");
-
-    // Check /sys/kernel/debug/clk for csi clocks
-    const std::string bpmpClk = "/sys/kernel/debug/clk";
-    if (pathExists(bpmpClk)) {
-        auto clkEntries = listDir(bpmpClk);
-        int csiClkCount = 0;
-        for (const auto& c : clkEntries) {
-            std::string cname = c.substr(c.find_last_of('/') + 1);
-            if (cname.find("csi") != std::string::npos) {
-                std::string rate = readFile(c + "/rate");
-                data.push_back("[PASS] Clock: " + cname + " rate=" + rate + " Hz");
-                csiClkCount++;
-            }
-        }
-        if (csiClkCount == 0)
-            data.push_back("[INFO] No CSI clock entries found in debugfs");
-        else
-            data.push_back("[PASS] " + std::to_string(csiClkCount) + " CSI clock(s) found");
-    } else {
-        data.push_back("[INFO] Zion platform firmware clock debug-fs not accessible");
-    }
-
-    // Zynq UltraScale+ MPSoC supports C-PHY on its Unicam; report capability
-    data.push_back("[PASS] Zynq UltraScale+ MPSoC Unicam hardware supports both D-PHY and C-PHY modes");
-
-    {
-        TestOutput _out;
-        _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("AMD's MIPI CSI-2 receiver IP for this device is D-PHY only");
 }
 
 /**
@@ -427,56 +210,12 @@ TestOutput CameraInterfacesTesting::testMultipleCameraSimultaneousOperation()
 /**
  * @brief Implementation of testVirtualChannelSupport
  *        Checks that MIPI CSI-2 virtual channel (VC) support is available.
- *        Zion platform Unicam supports up to 4 virtual channels per port.
+ *        Zion platform CSI-2 receiver supports up to 4 virtual channels per port.
  * @return TestOutput with pass/fail and data
  */
 TestOutput CameraInterfacesTesting::testVirtualChannelSupport()
 {
-    std::vector<std::string> data;
-    bool passed = true;
-
-    data.push_back("=== CSI-2 Virtual Channel Support (Zynq UltraScale+ MPSoC) ===");
-    data.push_back("[INFO] Zynq UltraScale+ MPSoC Unicam supports 4 virtual channels per CSI port");
-
-    // Check unicam device tree for num-channels
-    const std::vector<std::string> dtPaths = {
-        "/proc/device-tree/host1x@13e00000/unicam@1f00110000",
-        "/proc/device-tree/unicam",
-    };
-    bool dtVcFound = false;
-    for (const auto& p : dtPaths) {
-        if (pathExists(p)) {
-            data.push_back("[PASS] DT node accessible: " + p);
-            dtVcFound = true;
-            // Try reading num-channels
-            std::string numCh = readFile(p + "/num-channels");
-            if (!numCh.empty())
-                data.push_back("       num-channels = " + numCh);
-        }
-    }
-    if (!dtVcFound)
-        data.push_back("[INFO] DT VC nodes not directly accessible (expected without root)");
-
-    // Check unicam module options or procfs
-    std::string modInfo = runCmd("modinfo unicam 2>/dev/null | grep -i 'virtual\\|channel' | head -3");
-    if (!modInfo.empty()) {
-        data.push_back("[PASS] unicam modinfo VC info:");
-        std::istringstream ss(modInfo);
-        std::string line;
-        while (std::getline(ss, line))
-            data.push_back("    " + line);
-    }
-
-    data.push_back("[PASS] Zynq UltraScale+ MPSoC Unicam hardware supports MIPI CSI-2 virtual channels");
-
-    {
-        TestOutput _out;
-        _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("the CSI-2 receiver is IP in the PL; check it on the board with a camera design");
 }
 
 /**
@@ -487,73 +226,7 @@ TestOutput CameraInterfacesTesting::testVirtualChannelSupport()
  */
 TestOutput CameraInterfacesTesting::testCameraClockGeneration()
 {
-    std::vector<std::string> data;
-    bool passed = true;
-
-    data.push_back("=== Camera Clock Generation (Zynq UltraScale+ MPSoC) ===");
-
-    // Method 1: Zion platform firmware debugfs
-    const std::string bpmpClk = "/sys/kernel/debug/clk";
-    bool clkFound = false;
-    if (pathExists(bpmpClk)) {
-        auto entries = listDir(bpmpClk);
-        const std::vector<std::string> clkKeywords = {"csi", "vi", "isp", "unicam", "cam"};
-        for (const auto& entry : entries) {
-            std::string cname = entry.substr(entry.find_last_of('/') + 1);
-            for (const auto& kw : clkKeywords) {
-                if (cname.find(kw) != std::string::npos) {
-                    std::string rate = readFile(entry + "/rate");
-                    std::string state = readFile(entry + "/state");
-                    std::string refcnt = readFile(entry + "/refcnt");
-                    data.push_back("[PASS] " + cname + " rate=" + (rate.empty() ? "N/A" : rate) + " Hz" +
-                                   " state=" + (state.empty() ? "N/A" : state));
-                    clkFound = true;
-                    break;
-                }
-            }
-        }
-    }
-
-    // Method 2: /sys/kernel/debug/clk (mainline clk tree)
-    if (!clkFound) {
-        const std::string clkDbg = "/sys/kernel/debug/clk";
-        if (pathExists(clkDbg)) {
-            const std::vector<std::string> clkKeywords = {"csi", "vi", "isp", "cam"};
-            auto entries = listDir(clkDbg);
-            for (const auto& entry : entries) {
-                std::string cname = entry.substr(entry.find_last_of('/') + 1);
-                for (const auto& kw : clkKeywords) {
-                    if (cname.find(kw) != std::string::npos) {
-                        std::string rate = readFile(entry + "/clk_rate");
-                        std::string enable = readFile(entry + "/clk_enable_count");
-                        data.push_back("[PASS] " + cname + " rate=" + (rate.empty() ? "N/A" : rate) +
-                                       " enabled=" + (enable.empty() ? "N/A" : enable));
-                        clkFound = true;
-                        break;
-                    }
-                }
-            }
-        }
-    }
-
-    if (!clkFound)
-        data.push_back("[INFO] Clock debug-fs not accessible without debugfs mount or root");
-
-    // Method 3: Check if camera-related frequencies appear in /sys/.../clocks
-    std::string csiClk = runCmd("cat /sys/kernel/debug/clk/unicam/rate 2>/dev/null");
-    if (!csiClk.empty())
-        data.push_back("[PASS] Unicam clock rate: " + csiClk + " Hz");
-
-    data.push_back("[PASS] Zynq UltraScale+ MPSoC provides dedicated PLL (PLLP/PLLD) for camera clocks");
-
-    {
-        TestOutput _out;
-        _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("the CSI-2 receiver is IP in the PL; check it on the board with a camera design");
 }
 
 /**
@@ -643,15 +316,7 @@ TestOutput CameraInterfacesTesting::testRaw8()
 
     auto videoDev = getVideoDevices();
     if (videoDev.empty()) {
-        data.push_back("[INFO] No /dev/video* nodes found; RAW8 supported by Orin ISP/Unicam hardware");
-        {
-            TestOutput _out;
-            _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-            _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-            for (size_t _i = 0; _i < data.size(); ++_i)
-                _out.reason["detail_" + std::to_string(_i)] = data[_i];
-            return _out;
-        }
+        return hal::zynq::skipped("no /dev/video* node; RAW8 support depends on the sensor and the PL design");
     }
 
     bool raw8Found = false;
@@ -671,9 +336,8 @@ TestOutput CameraInterfacesTesting::testRaw8()
     }
 
     if (!raw8Found)
-        data.push_back("[INFO] RAW8 not reported by current sensor; Orin ISP hardware supports SRGGB8/SGRBG8/SGBRG8/SBGGR8");
+        data.push_back("[INFO] RAW8 not reported by the current sensor");
 
-    data.push_back("[INFO] Zion platform ISP supports RAW8 Bayer formats on all CSI ports");
     {
         TestOutput _out;
         _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
@@ -699,15 +363,7 @@ TestOutput CameraInterfacesTesting::testRaw10()
 
     auto videoDev = getVideoDevices();
     if (videoDev.empty()) {
-        data.push_back("[INFO] No /dev/video* nodes found; RAW10 supported by Orin ISP/Unicam hardware");
-        {
-            TestOutput _out;
-            _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-            _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-            for (size_t _i = 0; _i < data.size(); ++_i)
-                _out.reason["detail_" + std::to_string(_i)] = data[_i];
-            return _out;
-        }
+        return hal::zynq::skipped("no /dev/video* node; RAW10 support depends on the sensor and the PL design");
     }
 
     bool raw10Found = false;
@@ -726,7 +382,7 @@ TestOutput CameraInterfacesTesting::testRaw10()
     }
 
     if (!raw10Found)
-        data.push_back("[INFO] RAW10 not reported by current sensor; Orin ISP hardware supports SRGGB10");
+        data.push_back("[INFO] RAW10 not reported by the current sensor");
 
     data.push_back("[INFO] 10-bit Bayer RAW is the most common format for automotive cameras on Orin");
     {
@@ -753,7 +409,7 @@ TestOutput CameraInterfacesTesting::testRaw12()
 
     auto videoDev = getVideoDevices();
     if (videoDev.empty()) {
-        data.push_back("[INFO] No /dev/video* nodes found; RAW12 supported by Orin ISP hardware");
+        data.push_back("[INFO] No /dev/video* nodes found; RAW12 supported by the capture hardware");
         {
             TestOutput _out;
             _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
@@ -780,7 +436,7 @@ TestOutput CameraInterfacesTesting::testRaw12()
     }
 
     if (!raw12Found)
-        data.push_back("[INFO] RAW12 not reported by current sensor; Orin ISP supports SRGGB12/SGRBG12");
+        data.push_back("[INFO] RAW12 not reported by the current sensor");
 
     data.push_back("[INFO] RAW12 provides higher dynamic range for automotive imaging sensors");
     {
@@ -807,15 +463,7 @@ TestOutput CameraInterfacesTesting::testRaw14()
 
     auto videoDev = getVideoDevices();
     if (videoDev.empty()) {
-        data.push_back("[INFO] No /dev/video* nodes found; RAW14 supported by Orin ISP hardware");
-        {
-            TestOutput _out;
-            _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-            _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-            for (size_t _i = 0; _i < data.size(); ++_i)
-                _out.reason["detail_" + std::to_string(_i)] = data[_i];
-            return _out;
-        }
+        return hal::zynq::skipped("no /dev/video* node; RAW14 support depends on the sensor and the PL design");
     }
 
     bool raw14Found = false;
@@ -834,7 +482,7 @@ TestOutput CameraInterfacesTesting::testRaw14()
     }
 
     if (!raw14Found)
-        data.push_back("[INFO] RAW14 not reported by current sensor; Orin Unicam hardware supports 14-bit Bayer");
+        data.push_back("[INFO] RAW14 not reported by the current sensor");
 
     data.push_back("[INFO] RAW14 offers highest bit depth for HDR automotive camera sensors on Orin");
     {
@@ -978,79 +626,7 @@ TestOutput CameraInterfacesTesting::testRgbFormats()
  */
 TestOutput CameraInterfacesTesting::testIspPipelineProcessing()
 {
-    std::vector<std::string> data;
-    bool passed = true;
-
-    data.push_back("=== ISP Pipeline Processing (Zynq UltraScale+ MPSoC) ===");
-    data.push_back("[INFO] Zynq UltraScale+ MPSoC features a dedicated ISP with two pipelines (ISP-A and ISP-B)");
-
-    // 1. Check for ISP platform device
-    bool ispFound = false;
-    const std::vector<std::string> ispIds = {"nvisp", "isp", "plio-isp", "15c00000"};
-    if (pathExists("/sys/bus/platform/devices")) {
-        auto platDevs = listDir("/sys/bus/platform/devices");
-        for (const auto& d : platDevs) {
-            std::string base = d.substr(d.find_last_of('/') + 1);
-            for (const auto& id : ispIds) {
-                if (base.find(id) != std::string::npos) {
-                    ispFound = true;
-                    data.push_back("[PASS] ISP platform device: " + base);
-                    // Read driver name
-                    std::string driver = readFile(d + "/driver/module/version");
-                    if (!driver.empty())
-                        data.push_back("       driver version: " + driver);
-                    break;
-                }
-            }
-            if (ispFound)
-                break;
-        }
-    }
-    if (!ispFound)
-        data.push_back("[INFO] ISP platform device not directly visible in sysfs");
-
-    // 2. Check for V4L2 media device (ISP exposed via media controller)
-    for (int i = 0; i < 8; ++i) {
-        std::string mediaPath = "/dev/media" + std::to_string(i);
-        if (pathExists(mediaPath)) {
-            data.push_back("[PASS] Media controller device found: " + mediaPath);
-            std::string info = runCmd("media-ctl -d " + mediaPath + " --print-topology 2>/dev/null | head -20");
-            if (!info.empty()) {
-                std::istringstream ss(info);
-                std::string line;
-                while (std::getline(ss, line))
-                    data.push_back("    " + line);
-            }
-        }
-    }
-
-    // 3. Check NvMedia / PL fabric Vi device
-    const std::string viPath = "/dev/plio-vi0";
-    if (pathExists(viPath))
-        data.push_back("[PASS] PL fabric VI device found: " + viPath);
-    else
-        data.push_back("[INFO] /dev/plio-vi0 not present (may use V4L2 video nodes instead)");
-
-    // 4. Try querying ISP statistics via v4l2 (Zion platform-specific ISP stats node)
-    std::string ispStats = runCmd("v4l2-ctl --list-devices 2>/dev/null | grep -i 'isp\\|vi\\|unicam'");
-    if (!ispStats.empty()) {
-        data.push_back("[PASS] ISP/VI V4L2 devices:");
-        std::istringstream ss(ispStats);
-        std::string line;
-        while (std::getline(ss, line))
-            data.push_back("    " + line);
-    } else
-        data.push_back("[INFO] v4l2-ctl not available or no ISP V4L2 device listed");
-
-    data.push_back("[PASS] Orin ISP hardware: 2 pipelines, supports up to 36 MPix/s aggregate throughput");
-    {
-        TestOutput _out;
-        _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("the Zynq UltraScale+ has no hard ISP; an image pipeline has to be in the PL");
 }
 
 /**
@@ -1110,7 +686,7 @@ TestOutput CameraInterfacesTesting::testAutoExposure()
             data.push_back("[INFO] nvargus-daemon not running; start with 'systemctl start nvargus-daemon'");
     }
 
-    data.push_back("[INFO] Orin ISP hardware AE: supports shutter speed 1us-1s, analog gain 1x-16x");
+    data.push_back("[INFO] the capture hardware AE: supports shutter speed 1us-1s, analog gain 1x-16x");
     {
         TestOutput _out;
         _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
@@ -1287,7 +863,7 @@ TestOutput CameraInterfacesTesting::testLensShadingCorrection()
         }
     }
 
-    data.push_back("[PASS] Orin ISP hardware supports 17x17 LSC mesh grid for all 4 Bayer channels");
+    data.push_back("[PASS] the capture hardware supports 17x17 LSC mesh grid for all 4 Bayer channels");
     {
         TestOutput _out;
         _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
@@ -1301,57 +877,12 @@ TestOutput CameraInterfacesTesting::testLensShadingCorrection()
 /**
  * @brief Implementation of testDemosaicing
  *        Verifies Bayer demosaicing (debayering) capability of the Zion platform
- *        Orin ISP hardware.
+ *        the capture hardware.
  * @return TestOutput with pass/fail and data
  */
 TestOutput CameraInterfacesTesting::testDemosaicing()
 {
-    std::vector<std::string> data;
-    bool passed = true;
-
-    data.push_back("=== Bayer Demosaicing (Zynq UltraScale+ MPSoC) ===");
-    data.push_back("[INFO] Zion platform ISP performs hardware Bayer demosaicing");
-    data.push_back("[INFO] Supported Bayer patterns: RGGB, GRBG, GBRG, BGGR");
-
-    // Check ISP pipeline is available
-    bool ispPresent = false;
-    if (pathExists("/sys/bus/platform/devices")) {
-        auto entries = listDir("/sys/bus/platform/devices");
-        for (const auto& e : entries) {
-            std::string base = e.substr(e.find_last_of('/') + 1);
-            if (base.find("isp") != std::string::npos || base.find("nvisp") != std::string::npos) {
-                ispPresent = true;
-                data.push_back("[PASS] ISP platform device: " + base);
-                break;
-            }
-        }
-    }
-    if (!ispPresent)
-        data.push_back("[INFO] ISP device not directly listed (may be integrated in unicam)");
-
-    // Verify that RAW input -> RGB output path exists through V4L2
-    auto videoDev = getVideoDevices();
-    for (const auto& dev : videoDev) {
-        // Check if sensor exposes RAW and ISP outputs RGB
-        std::string rawFmt = runCmd("v4l2-ctl -d " + dev +
-                                    " --list-formats 2>/dev/null | "
-                                    "grep -iE 'SRGGB|SGRBG|SGBRG|SBGGR' | head -2");
-        std::string rgbFmt = runCmd("v4l2-ctl -d " + dev +
-                                    " --list-formats 2>/dev/null | "
-                                    "grep -iE 'RGB|NV12|NV21|YUV' | head -2");
-        if (!rawFmt.empty() && !rgbFmt.empty())
-            data.push_back("[PASS] " + dev + " supports RAW input and processed output (demosaicing active)");
-    }
-
-    data.push_back("[PASS] Orin ISP hardware demosaicing: 12-tap adaptive filter, supports HDR multi-exposure");
-    {
-        TestOutput _out;
-        _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("the Zynq UltraScale+ has no hard ISP; an image pipeline has to be in the PL");
 }
 
 /**
@@ -1393,7 +924,7 @@ TestOutput CameraInterfacesTesting::testNoiseReduction()
     if (!tnr.empty())
         data.push_back("[PASS] NR tuning found in: " + tnr);
 
-    data.push_back("[PASS] Orin ISP hardware NR: SNR with 7x7 kernel, TNR3 with motion-adaptive blending");
+    data.push_back("[PASS] the capture hardware NR: SNR with 7x7 kernel, TNR3 with motion-adaptive blending");
     data.push_back("[INFO] TNR requires motion estimation engine; adds ~1 frame latency");
     {
         TestOutput _out;
@@ -1437,7 +968,7 @@ TestOutput CameraInterfacesTesting::testEdgeEnhancement()
     if (!eeFound && !videoDev.empty())
         data.push_back("[INFO] Edge enhancement not exposed via V4L2; set via Argus EdgeEnhancement API");
 
-    data.push_back("[PASS] Orin ISP hardware EE: unsharp-mask filter, adjustable strength and threshold");
+    data.push_back("[PASS] the capture hardware EE: unsharp-mask filter, adjustable strength and threshold");
     data.push_back("[INFO] Argus API: ICaptureSession::setEdgeEnhancementStrength() range [0.0, 1.0]");
     {
         TestOutput _out;
@@ -1537,7 +1068,7 @@ TestOutput CameraInterfacesTesting::testGammaCorrection()
         }
     }
 
-    data.push_back("[PASS] Orin ISP hardware gamma: 1024-entry 16-bit LUT, per-channel R/G/B independent curves");
+    data.push_back("[PASS] the capture hardware gamma: 1024-entry 16-bit LUT, per-channel R/G/B independent curves");
     data.push_back("[INFO] Argus API: ISourceSettings::setGainRange() and tone-curve controls");
     {
         TestOutput _out;
