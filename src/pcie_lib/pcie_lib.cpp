@@ -40,6 +40,7 @@ PcieTesting::~PcieTesting()
  */
 TestOutput PcieTesting::testPcieLinkTraining()
 {
+    hal::Metrics metrics;
     std::vector<std::string> devices = getPcieDevices();
     std::vector<std::string> data;
     bool allTrained = true;
@@ -48,6 +49,7 @@ TestOutput PcieTesting::testPcieLinkTraining()
     if (devices.empty()) {
         {
             TestOutput _out;
+            _out.metrics = metrics;
             _out.status = hal::Status::FAIL;
             _out.severity = hal::Severity::ERROR;
             _out.reason["detail_0"] = "No PCIe devices found";
@@ -77,10 +79,13 @@ TestOutput PcieTesting::testPcieLinkTraining()
         }
     }
 
+    hal::report(metrics, "device_count", static_cast<double>(devices.size()));
+    hal::report(metrics, "trained_links", static_cast<double>(trainedCount));
     data.push_back("Summary: " + std::to_string(trainedCount) + "/" + std::to_string(devices.size()) + " devices with active links");
 
     {
         TestOutput _out;
+        _out.metrics = metrics;
         _out.status = allTrained ? hal::Status::PASS : hal::Status::FAIL;
         _out.severity = allTrained ? hal::Severity::INFO : hal::Severity::ERROR;
         for (size_t _i = 0; _i < data.size(); ++_i)
@@ -183,6 +188,7 @@ TestOutput PcieTesting::testPcieLinkSpeed()
  */
 TestOutput PcieTesting::testPcieLinkWidth()
 {
+    hal::Metrics metrics;
     std::vector<std::string> devices = getPcieDevices();
     std::vector<std::string> data;
     bool allValid = true;
@@ -191,6 +197,7 @@ TestOutput PcieTesting::testPcieLinkWidth()
     if (devices.empty()) {
         {
             TestOutput _out;
+            _out.metrics = metrics;
             _out.status = hal::Status::FAIL;
             _out.severity = hal::Severity::ERROR;
             _out.reason["detail_0"] = "No PCIe devices found";
@@ -223,6 +230,7 @@ TestOutput PcieTesting::testPcieLinkWidth()
                     status = "[WARN]";
                 }
 
+                hal::reportPeak(metrics, "link_width", static_cast<double>(currentWidth));
                 data.push_back(status + " " + devName + ": x" + std::to_string(currentWidth) + " / x" + std::to_string(maxWidth) + " (" +
                                std::to_string(static_cast<int>(utilization)) + "% utilized)");
 
@@ -266,6 +274,7 @@ TestOutput PcieTesting::testPcieLinkWidth()
 
     {
         TestOutput _out;
+        _out.metrics = metrics;
         _out.status = allValid ? hal::Status::PASS : hal::Status::FAIL;
         _out.severity = allValid ? hal::Severity::INFO : hal::Severity::ERROR;
         for (size_t _i = 0; _i < data.size(); ++_i)
@@ -1322,12 +1331,14 @@ TestOutput PcieTesting::testNetworkAdapterConnectivity()
  */
 TestOutput PcieTesting::testMultiplePcieDeviceEnumeration()
 {
+    hal::Metrics metrics;
     std::vector<std::string> devices = getPcieDevices();
     std::vector<std::string> data;
 
     if (devices.empty()) {
         {
             TestOutput _out;
+            _out.metrics = metrics;
             _out.status = hal::Status::FAIL;
             _out.severity = hal::Severity::ERROR;
             _out.reason["detail_0"] = "No PCIe devices found";
@@ -1335,6 +1346,7 @@ TestOutput PcieTesting::testMultiplePcieDeviceEnumeration()
         }
     }
 
+    hal::report(metrics, "device_count", static_cast<double>(devices.size()));
     data.push_back("Found " + std::to_string(devices.size()) + " PCIe devices:");
 
     for (const auto& device : devices) {
@@ -1348,6 +1360,7 @@ TestOutput PcieTesting::testMultiplePcieDeviceEnumeration()
 
     {
         TestOutput _out;
+        _out.metrics = metrics;
         _out.status = hal::Status::PASS;
         _out.severity = hal::Severity::INFO;
         for (size_t _i = 0; _i < data.size(); ++_i)

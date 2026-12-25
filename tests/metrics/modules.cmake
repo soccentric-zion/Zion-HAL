@@ -18,3 +18,5 @@ add_metrics_check(reliability reliability_lib reliability_lib reliability_lib.h 
     testBurninTesting:temperature_c)
 add_metrics_check(thermal_management thermal_management_lib thermal_management_lib thermal_management_lib.h ThermalManagementTesting
     testSocJunctionTemperature:temperature_c testGpuTemperature:temperature_c testCpuTemperature:temperature_c testMemoryTemperature:temperature_c)
+add_metrics_check(pcie pcie_lib pcie_lib pcie_lib.h PcieTesting
+    testMultiplePcieDeviceEnumeration:device_count)
