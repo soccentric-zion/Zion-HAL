@@ -4,3 +4,5 @@ add_metrics_check(system_memory system_memory_lib system_memory_lib system_memor
     testAll64gbMemoryAccessibility:total_memory_gb testMemoryBandwidth:bandwidth_gbps testRandomReadwritePerformance:latency_ns)
 add_metrics_check(storage storage_lib storage_lib storage_lib.h StorageTesting
     testFullCapacityVerification:filesystem_total_gb,filesystem_free_gb testSequentialWritePerformance:write_mbps testRandomWriteIops:write_iops)
+add_metrics_check(ethernet ethernet_lib ethernet_lib ethernet_lib.h EthernetTesting
+    testJumboFramesSupport:mtu_bytes)

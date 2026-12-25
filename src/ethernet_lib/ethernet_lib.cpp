@@ -98,6 +98,7 @@ EthernetTesting::~EthernetTesting()
 // ---------------------------------------------------------------------------
 TestOutput EthernetTesting::test10GigabitLinkEstablishment()
 {
+    hal::Metrics metrics;
     std::vector<std::string> data;
     bool passed = true;
 
@@ -109,6 +110,7 @@ TestOutput EthernetTesting::test10GigabitLinkEstablishment()
         data.push_back("FAIL: Interface " + std::string(ETH_IFACE) + " not found.");
         {
             TestOutput _out;
+            _out.metrics = metrics;
             _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
             _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
             for (size_t _i = 0; _i < data.size(); ++_i)
@@ -122,6 +124,7 @@ TestOutput EthernetTesting::test10GigabitLinkEstablishment()
 
     int speed = getLinkSpeedMbps(ETH_IFACE);
     if (speed > 0) {
+        hal::report(metrics, "link_speed_mbps", static_cast<double>(speed));
         data.push_back("Link speed: " + std::to_string(speed) + " Mbps");
         if (speed < 100) {
             passed = false;
@@ -139,6 +142,7 @@ TestOutput EthernetTesting::test10GigabitLinkEstablishment()
 
     {
         TestOutput _out;
+        _out.metrics = metrics;
         _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
         _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
         for (size_t _i = 0; _i < data.size(); ++_i)
@@ -153,6 +157,7 @@ TestOutput EthernetTesting::test10GigabitLinkEstablishment()
 // ---------------------------------------------------------------------------
 TestOutput EthernetTesting::test10gbeTransmitThroughput()
 {
+    hal::Metrics metrics;
     std::vector<std::string> data;
     bool passed = true;
 
@@ -162,6 +167,7 @@ TestOutput EthernetTesting::test10gbeTransmitThroughput()
         data.push_back("SKIP: Interface not present.");
         {
             TestOutput _out;
+            _out.metrics = metrics;
             _out.status = hal::Status::PASS;
             _out.severity = hal::Severity::INFO;
             for (size_t _i = 0; _i < data.size(); ++_i)
@@ -172,9 +178,11 @@ TestOutput EthernetTesting::test10gbeTransmitThroughput()
 
     // Check TX bytes counter from sysfs (delta would need two reads)
     long long txBytes = ethReadInt("/sys/class/net/" + std::string(ETH_IFACE) + "/statistics/tx_bytes");
+    hal::report(metrics, "tx_bytes", static_cast<double>(txBytes));
     if (txBytes >= 0) data.push_back("TX bytes since boot: " + std::to_string(txBytes));
 
     long long txErrors = ethReadInt("/sys/class/net/" + std::string(ETH_IFACE) + "/statistics/tx_errors");
+    hal::report(metrics, "tx_errors", static_cast<double>(txErrors));
     if (txErrors >= 0) data.push_back("TX errors: " + std::to_string(txErrors));
 
     long long txDropped = ethReadInt("/sys/class/net/" + std::string(ETH_IFACE) + "/statistics/tx_dropped");
@@ -192,6 +200,7 @@ TestOutput EthernetTesting::test10gbeTransmitThroughput()
 
     {
         TestOutput _out;
+        _out.metrics = metrics;
         _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
         _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
         for (size_t _i = 0; _i < data.size(); ++_i)
@@ -206,6 +215,7 @@ TestOutput EthernetTesting::test10gbeTransmitThroughput()
 // ---------------------------------------------------------------------------
 TestOutput EthernetTesting::test10gbeReceiveThroughput()
 {
+    hal::Metrics metrics;
     std::vector<std::string> data;
     bool passed = true;
 
@@ -215,6 +225,7 @@ TestOutput EthernetTesting::test10gbeReceiveThroughput()
         data.push_back("SKIP: Interface not present.");
         {
             TestOutput _out;
+            _out.metrics = metrics;
             _out.status = hal::Status::PASS;
             _out.severity = hal::Severity::INFO;
             for (size_t _i = 0; _i < data.size(); ++_i)
@@ -228,7 +239,9 @@ TestOutput EthernetTesting::test10gbeReceiveThroughput()
     long long rxDropped = ethReadInt("/sys/class/net/" + std::string(ETH_IFACE) + "/statistics/rx_dropped");
     long long rxMissed  = ethReadInt("/sys/class/net/" + std::string(ETH_IFACE) + "/statistics/rx_missed_errors");
 
+    hal::report(metrics, "rx_bytes", static_cast<double>(rxBytes));
     if (rxBytes   >= 0) data.push_back("RX bytes since boot: " + std::to_string(rxBytes));
+    hal::report(metrics, "rx_errors", static_cast<double>(rxErrors));
     if (rxErrors  >= 0) data.push_back("RX errors:   " + std::to_string(rxErrors));
     if (rxDropped >= 0) data.push_back("RX dropped:  " + std::to_string(rxDropped));
     if (rxMissed  >= 0) data.push_back("RX missed:   " + std::to_string(rxMissed));
@@ -242,6 +255,7 @@ TestOutput EthernetTesting::test10gbeReceiveThroughput()
 
     {
         TestOutput _out;
+        _out.metrics = metrics;
         _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
         _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
         for (size_t _i = 0; _i < data.size(); ++_i)
@@ -304,6 +318,7 @@ TestOutput EthernetTesting::testFullduplexOperation()
 // ---------------------------------------------------------------------------
 TestOutput EthernetTesting::testJumboFramesSupport()
 {
+    hal::Metrics metrics;
     std::vector<std::string> data;
     bool passed = true;
 
@@ -313,6 +328,7 @@ TestOutput EthernetTesting::testJumboFramesSupport()
         data.push_back("SKIP: Interface not present.");
         {
             TestOutput _out;
+            _out.metrics = metrics;
             _out.status = hal::Status::PASS;
             _out.severity = hal::Severity::INFO;
             for (size_t _i = 0; _i < data.size(); ++_i)
@@ -322,6 +338,7 @@ TestOutput EthernetTesting::testJumboFramesSupport()
     }
 
     long long mtu = ethReadInt("/sys/class/net/" + std::string(ETH_IFACE) + "/mtu");
+    hal::report(metrics, "mtu_bytes", static_cast<double>(mtu));
     data.push_back("Current MTU: " + std::to_string(mtu) + " bytes");
 
     // Try to get driver's max MTU
@@ -344,6 +361,7 @@ TestOutput EthernetTesting::testJumboFramesSupport()
 
     {
         TestOutput _out;
+        _out.metrics = metrics;
         _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
         _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
         for (size_t _i = 0; _i < data.size(); ++_i)
@@ -625,6 +643,7 @@ TestOutput EthernetTesting::testTsnTimePrecision()
 // ---------------------------------------------------------------------------
 TestOutput EthernetTesting::test1gPhyFunctionality()
 {
+    hal::Metrics metrics;
     std::vector<std::string> data;
     bool passed = true;
 
@@ -657,11 +676,13 @@ TestOutput EthernetTesting::test1gPhyFunctionality()
         passed = false;
         data.push_back("FAIL: PHY link speed below 100 Mbps.");
     } else {
+        hal::report(metrics, "link_speed_mbps", static_cast<double>(spd));
         data.push_back("PASS: 1G PHY functional." + (spd > 0 ? " Speed: " + std::to_string(spd) + " Mbps" : ""));
     }
 
     {
         TestOutput _out;
+        _out.metrics = metrics;
         _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
         _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
         for (size_t _i = 0; _i < data.size(); ++_i)
@@ -676,6 +697,7 @@ TestOutput EthernetTesting::test1gPhyFunctionality()
 // ---------------------------------------------------------------------------
 TestOutput EthernetTesting::testLinkSpeedNegotiation()
 {
+    hal::Metrics metrics;
     std::vector<std::string> data;
     bool passed = true;
 
@@ -688,11 +710,13 @@ TestOutput EthernetTesting::testLinkSpeedNegotiation()
     if (!advertised.empty()) data.push_back("Advertised modes: " + advertised.substr(0, 200));
 
     int spd = getLinkSpeedMbps(ETH_IFACE);
+    hal::report(metrics, "link_speed_mbps", static_cast<double>(spd));
     data.push_back("Negotiated speed: " + (spd > 0 ? std::to_string(spd) + " Mbps" : "(link down)"));
 
     data.push_back("PASS: Link speed negotiation check complete.");
     {
         TestOutput _out;
+        _out.metrics = metrics;
         _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
         _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
         for (size_t _i = 0; _i < data.size(); ++_i)
@@ -734,6 +758,7 @@ TestOutput EthernetTesting::testAutomdimdix()
 // ---------------------------------------------------------------------------
 TestOutput EthernetTesting::testEthernetCableDiagnostics()
 {
+    hal::Metrics metrics;
     std::vector<std::string> data;
     bool passed = true;
 
@@ -756,12 +781,14 @@ TestOutput EthernetTesting::testEthernetCableDiagnostics()
     if (rxErrors == 0) {
         data.push_back("No RX errors — cable appears healthy.");
     } else if (rxErrors > 0) {
+        hal::report(metrics, "rx_errors", static_cast<double>(rxErrors));
         data.push_back("RX errors: " + std::to_string(rxErrors) + " — check cable/connector.");
     }
 
     data.push_back("PASS: Cable diagnostics check complete.");
     {
         TestOutput _out;
+        _out.metrics = metrics;
         _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
         _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
         for (size_t _i = 0; _i < data.size(); ++_i)
