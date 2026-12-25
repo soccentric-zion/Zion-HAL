@@ -82,7 +82,8 @@ TestOutput EnvironmentalTesting::testTemperatureRange()
         return hal::zynq::skipped("no AMS sysmon temperature channel found; read it on the board");
     return hal::zynq::verdict(tempC < ZYNQ_THERMAL_THROTTLE_C,
         {"Die temperature (AMS sysmon): " + std::to_string(tempC) + " °C",
-         "The ambient range can only be verified in a thermal chamber."});
+         "The ambient range can only be verified in a thermal chamber."},
+        {{"temperature_c", tempC}});
 }
 
 /**
