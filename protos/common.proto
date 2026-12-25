@@ -128,7 +128,7 @@ message KeyValuePair {
 }
 
 // Mirrors TestBase::MonitoringSnapshot (one snapshot per cycle).
-// Used as the payload inside ResultEnvelope for MONITORING mode.
+// Not sent by StartMonitoring: see MonitoringRequest in hal_service.proto.
 message MonitoringSnapshot {
   int32                        cycle        = 1;  // 1-based cycle count
   google.protobuf.Timestamp    timestamp    = 2;  // system_clock::time_point
