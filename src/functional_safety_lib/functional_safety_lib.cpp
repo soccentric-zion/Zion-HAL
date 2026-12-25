@@ -10,6 +10,7 @@
  */
 
 #include "functional_safety_lib.h"
+#include "platform/zynq_board.h"
 #include "../platform_zynq.h"
 
 #include <array>
@@ -72,80 +73,21 @@ FunctionalSafetyTesting::~FunctionalSafetyTesting()
 {
 }
 
-/**
- * @brief Lockstep CPU test proxy (Zion platform does not have hardware lockstep).
- * @details Zynq PS Cortex-A76 does not implement lockstep CPU execution.
- *          This test documents the limitation and verifies the kernel watchdog
- *          (PL fabric hardware watchdog) as the closest safety-relevant substitute.
- */
+/** @brief CPU lockstep. */
 TestOutput FunctionalSafetyTesting::testLockstepCpuOperation()
 {
-    std::vector<std::string> data;
-    data.push_back("=== CPU Lockstep (Zion platform Zynq PS) ===");
-    data.push_back("[INFO] Zion platform Cortex-A76 does NOT implement hardware CPU lockstep");
-    data.push_back("[INFO] For ASIL-C/D lockstep requirement, use dedicated MCU (e.g. PL deterministic I/O engine HAT)");
-
-    // Check PL fabric watchdog as a lockstep substitute
-    bool wdPresent = fsPathExists("/dev/watchdog0");
-    data.push_back(wdPresent ? "[PASS] PL fabric hardware watchdog /dev/watchdog0 present (safety monitor)"
-                             : "[WARN] /dev/watchdog0 not found — watchdog driver not loaded");
-
-    // Check if systemd-watchdog is active
-    std::string wdState = fsRunCmd("systemctl is-active watchdog 2>/dev/null");
-    data.push_back("[INFO] watchdog service: " + (wdState.empty() ? "not found" : wdState));
-
-    // ARM CPU topology
-    std::string cpuTopology = fsRunCmd("grep -m1 'CPU part' /proc/cpuinfo 2>/dev/null");
-    data.push_back("[INFO] " + cpuTopology + " (Cortex-A76 part 0xD0B)");
-
-    {
-        TestOutput _out;
-        _out.status = wdPresent ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = wdPresent ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("the A53 cores have no lockstep; the R5F pair can run in lockstep, as set by the boot image");
 }
 
-/**
- * @brief ECC memory test proxy (Zion platform LPDDR4X has no on-die ECC).
- * @details Zynq PS uses standard LPDDR4X-4267 without ECC.  This test
- *          documents the limitation and verifies that pstore/crash records
- *          are absent (proxy for memory integrity).
- */
+/** @brief DDR ECC, through the kernel EDAC driver. */
 TestOutput FunctionalSafetyTesting::testEccOnMemories()
 {
-    std::vector<std::string> data;
-    data.push_back("=== ECC Memory (Zion platform LPDDR4X-4267) ===");
-    data.push_back("[INFO] Zion platform Zynq PS LPDDR4X has NO hardware ECC");
-    data.push_back("[INFO] For ECC, use Zynq Zynq module Lite with ECC LPDDR5 carrier (future)");
-
-    // pstore as memory-error proxy
-    std::string pstoreFiles = fsRunCmd("ls /sys/fs/pstore/ 2>/dev/null | wc -l");
-    bool cleanPstore = (std::stoi(pstoreFiles.empty() ? "0" : pstoreFiles) == 0);
-    data.push_back(cleanPstore ? "[PASS] pstore empty — no recorded memory faults"
-                               : "[WARN] pstore entries: " + pstoreFiles);
-
-    // EDAC (Error Detection And Correction) kernel subsystem
-    bool edacPresent = fsPathExists("/sys/bus/platform/drivers/edac_mpc85xx") ||
-                       !fsRunCmd("ls /sys/devices/system/edac/ 2>/dev/null").empty();
-    data.push_back(edacPresent ? "[INFO] EDAC subsystem present"
-                               : "[INFO] No EDAC subsystem (expected on Zion platform)");
-
-    // Memory test utility
-    std::string memtest = fsRunCmd("which memtester 2>/dev/null");
-    data.push_back(memtest.empty() ? "[INFO] memtester not installed (install for software ECC simulation)"
-                                   : "[PASS] memtester available: " + memtest);
-
-    {
-        TestOutput _out;
-        _out.status = cleanPstore ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = cleanPstore ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    const std::string mc = "/sys/devices/system/edac/mc/mc0";
+    if (hal::zynq::listDir(mc).empty())
+        return hal::zynq::skipped("no EDAC memory controller; whether this board's DDR has ECC must be checked on it");
+    const std::string uncorrected = hal::zynq::readLine(mc + "/ue_count");
+    return hal::zynq::verdict(uncorrected == "0",
+        {"EDAC corrected errors: " + hal::zynq::readLine(mc + "/ce_count"), "EDAC uncorrected errors: " + uncorrected});
 }
 
 /**
@@ -155,42 +97,7 @@ TestOutput FunctionalSafetyTesting::testEccOnMemories()
  */
 TestOutput FunctionalSafetyTesting::testRedundantPowerSupplies()
 {
-    std::vector<std::string> data;
-    data.push_back("=== Redundant Power Supplies (Zion platform) ===");
-    data.push_back("[INFO] Zion platform has single USB-C 5V input — no native power redundancy");
-
-    // Check for UPS HAT power supply entries
-    std::string psList = fsRunCmd("ls /sys/class/power_supply/ 2>/dev/null");
-    data.push_back("[INFO] /sys/class/power_supply entries: " + (psList.empty() ? "none" : psList));
-
-    if (!psList.empty())
-    {
-        // If there are battery/UPS entries, show status
-        std::string batStatus = fsRunCmd(
-            "for p in /sys/class/power_supply/*; do "
-            "t=$(cat $p/type 2>/dev/null); "
-            "s=$(cat $p/status 2>/dev/null); "
-            "echo \"$(basename $p): type=$t status=$s\"; "
-            "done 2>/dev/null");
-        if (!batStatus.empty())
-            data.push_back("[INFO] Power supply details:\n" + batStatus);
-    }
-
-    // Under-voltage flag (proxy for PSU health)
-    std::string throttle = fsRunCmd("vcgencmd get_throttled 2>/dev/null");
-    bool uvOk = !throttle.empty() && throttle == "throttled=0x0";
-    data.push_back(uvOk ? "[PASS] No under-voltage flags"
-                        : "[INFO] Throttle: " + throttle);
-
-    data.push_back("[INFO] Redundancy requires UPS HAT (e.g. Pisugar, UPS-HAT) + firmware");
-    {
-        TestOutput _out;
-        _out.status = hal::Status::PASS;
-        _out.severity = hal::Severity::INFO;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("the Kria carriers have a single supply input");
 }
 
 /**
@@ -198,41 +105,12 @@ TestOutput FunctionalSafetyTesting::testRedundantPowerSupplies()
  */
 TestOutput FunctionalSafetyTesting::testSafetyMonitoring()
 {
-    std::vector<std::string> data;
-    data.push_back("=== Safety Monitoring (Zion platform PL fabric Watchdog + PMIC) ===");
-
-    // Hardware watchdog
-    bool wdOk = fsPathExists("/dev/watchdog0");
-    data.push_back(wdOk ? "[PASS] Hardware watchdog /dev/watchdog0 available"
-                        : "[WARN] Watchdog device not found");
-
-    // PMIC under-voltage / over-temp
-    std::string throttle = fsRunCmd("vcgencmd get_throttled 2>/dev/null");
-    if (!throttle.empty())
-    {
-        bool clean = throttle == "throttled=0x0";
-        data.push_back((clean ? "[PASS] " : "[WARN] ") + throttle);
-        // Decode flags
-        if (!clean)
-        {
-            data.push_back("[INFO] Bit 0x00001: UV now | 0x00002: arm freq capped | 0x00004: throttled");
-            data.push_back("[INFO] Bit 0x10000: UV occurred | 0x20000: arm capped occurred | 0x40000: throttled occurred");
-        }
-    }
-
-    // Thermal critical trip point
-    std::string critTemp = fsRunCmd(
-        "cat /sys/class/thermal/thermal_zone0/trip_point_*_type 2>/dev/null | grep -c critical");
-    data.push_back("[INFO] Critical trip points defined: " + critTemp);
-
-    {
-        TestOutput _out;
-        _out.status = wdOk ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = wdOk ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    const double tempC = hal::zynq::dieTemperatureC();
+    if (std::isnan(tempC))
+        return hal::zynq::skipped("no AMS sysmon temperature channel found; read it on the board");
+    return hal::zynq::verdict(tempC < ZYNQ_THERMAL_THROTTLE_C,
+        {"Die temperature (AMS sysmon): " + std::to_string(tempC) + " °C",
+         "Voltage limits are not judged here."});
 }
 
 /**
@@ -355,10 +233,6 @@ TestOutput FunctionalSafetyTesting::testFailsafeBehavior()
     data.push_back(wdPresent ? "[PASS] Hardware watchdog available for fail-safe reset"
                              : "[WARN] No watchdog device");
 
-    // vcgencmd throttled current state
-    std::string throttle = fsRunCmd("vcgencmd get_throttled 2>/dev/null");
-    data.push_back("[INFO] Current throttle: " + (throttle.empty() ? "N/A" : throttle));
-
     // Confirm systemd reboot target exists
     bool rebootTarget = fsPathExists("/etc/systemd/system/reboot.target") ||
                         fsPathExists("/lib/systemd/system/reboot.target");
@@ -377,42 +251,12 @@ TestOutput FunctionalSafetyTesting::testFailsafeBehavior()
 
 /**
  * @brief ASIL QS-L / QS-R rail isolation test (N/A on Zion platform).
- * @details Zion platform Zynq PS / MXL7704 PMIC has no ASIL-rated isolated voltage rails.
+ * @details The Kria carriers have no ASIL-rated isolated voltage rails.
  *          Documents the limitation and checks available hwmon voltage inputs.
  */
 TestOutput FunctionalSafetyTesting::testAsilQsLAndRRailIsolation()
 {
-    std::vector<std::string> data;
-    data.push_back("=== ASIL QS-L/R Rail Isolation (Zion platform) ===");
-    data.push_back("[INFO] Zion platform MXL7704 PMIC has NO ASIL-rated isolated supply rails");
-    data.push_back("[INFO] For ASIL-D power, use Infineon TDA38640 or NXP FS84/FS85 PMIC");
-
-    // Enumerate available hwmon voltage inputs as best-effort
-    std::string voltages = fsRunCmd(
-        "for d in /sys/class/hwmon/hwmon*; do "
-        "for v in $d/in*_input; do "
-        "[ -f \"$v\" ] && echo \"$(basename $d)/$(basename $v): $(cat $v 2>/dev/null) mV\"; "
-        "done; done 2>/dev/null | head -10");
-    data.push_back(voltages.empty() ? "[INFO] No hwmon voltage inputs found"
-                                    : "[INFO] hwmon voltages:\n" + voltages);
-
-    // vcgencmd voltage readings
-    static const std::vector<std::string> rails = {"core", "sdram_c", "sdram_i", "sdram_p"};
-    for (const auto& rail : rails)
-    {
-        std::string v = fsRunCmd("vcgencmd measure_volts " + rail + " 2>/dev/null");
-        if (!v.empty())
-            data.push_back("[INFO] " + rail + ": " + v);
-    }
-
-    {
-        TestOutput _out;
-        _out.status = hal::Status::PASS;
-        _out.severity = hal::Severity::INFO;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("the Kria carriers have no ASIL rail isolation");
 }
 
 /**

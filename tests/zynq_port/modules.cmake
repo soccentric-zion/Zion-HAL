@@ -41,3 +41,5 @@ add_zynq_check(environmental environmental_lib environmental_lib environmental_l
     testTemperatureRange testHumidityResistance testEmiemcCompliance)
 add_zynq_check(external_connector external_connector_lib external_connector_lib external_connector_lib.h ExternalConnectorTesting
     testKl15PowerInput testConnectorContactResistance)
+add_zynq_check(functional_safety functional_safety_lib functional_safety_lib functional_safety_lib.h FunctionalSafetyTesting
+    testLockstepCpuOperation testRedundantPowerSupplies testAsilQsLAndRRailIsolation testSafetyMonitoring)
