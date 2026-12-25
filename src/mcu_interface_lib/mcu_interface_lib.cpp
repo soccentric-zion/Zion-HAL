@@ -2,7 +2,7 @@
  * @file mcu_interface_lib.cpp
  * @brief MCU interface tests for Zynq UltraScale+ MPSoC.
  *        Zion platform can communicate with an external MCU (PL deterministic I/O engine, STM32, etc.) via
- *        SPI (/dev/spidev0.0), UART (/dev/ttyAMA0), or I2C (/dev/i2c-1).
+ *        SPI (/dev/spidev0.0), UART (/dev/ttyPS0), or I2C (/dev/i2c-1).
  * @author sandesh ghimire
  * @copyright (C) Lucid Motors
  */
@@ -87,9 +87,9 @@ TestOutput McuInterfaceTesting::testMcuCommunicationInterface()
                          : "[INFO] /dev/spidev0.0 not found (enable it in the device tree)");
 
     // UART
-    bool uartOk = mcuPathExists("/dev/ttyAMA0");
-    data.push_back(uartOk ? "[PASS] UART /dev/ttyAMA0 present"
-                          : "[INFO] /dev/ttyAMA0 not found (enable it in the device tree)");
+    bool uartOk = mcuPathExists("/dev/ttyPS0");
+    data.push_back(uartOk ? "[PASS] UART /dev/ttyPS0 present"
+                          : "[INFO] /dev/ttyPS0 not found (enable it in the device tree)");
 
     // I2C
     bool i2cOk = mcuPathExists("/dev/i2c-1");
@@ -120,9 +120,9 @@ TestOutput McuInterfaceTesting::testMcuFirmwareOperation()
     std::vector<std::string> data;
     data.push_back("=== MCU Firmware Operation (Zion platform UART probe) ===");
 
-    if (!mcuPathExists("/dev/ttyAMA0"))
+    if (!mcuPathExists("/dev/ttyPS0"))
     {
-        data.push_back("[INFO] /dev/ttyAMA0 not available — skipping firmware probe");
+        data.push_back("[INFO] /dev/ttyPS0 not available — skipping firmware probe");
         data.push_back("[INFO] Connect MCU (PL deterministic I/O engine/STM32) TX→Zion platform UART0 RX for this test");
         {
             TestOutput _out;
@@ -135,16 +135,16 @@ TestOutput McuInterfaceTesting::testMcuFirmwareOperation()
     }
 
     // Check UART is not being used by another process
-    std::string uartProc = mcuRunCmd("fuser /dev/ttyAMA0 2>/dev/null");
+    std::string uartProc = mcuRunCmd("fuser /dev/ttyPS0 2>/dev/null");
     if (!uartProc.empty())
     {
-        data.push_back("[INFO] /dev/ttyAMA0 in use by PID: " + uartProc + " (likely serial-getty)");
+        data.push_back("[INFO] /dev/ttyPS0 in use by PID: " + uartProc + " (likely serial-getty)");
     }
 
     // Check serial port settings
-    std::string stty = mcuRunCmd("stty -F /dev/ttyAMA0 2>/dev/null");
-    data.push_back(stty.empty() ? "[INFO] Cannot query ttyAMA0 settings"
-                                : "[INFO] ttyAMA0 settings: " + stty);
+    std::string stty = mcuRunCmd("stty -F /dev/ttyPS0 2>/dev/null");
+    data.push_back(stty.empty() ? "[INFO] Cannot query ttyPS0 settings"
+                                : "[INFO] ttyPS0 settings: " + stty);
 
     data.push_back("[INFO] MCU firmware test requires MCU running echo firmware");
     data.push_back("[INFO] Expected: send 0xAA 0x55; receive 0x55 0xAA (loopback)");
@@ -268,16 +268,16 @@ TestOutput McuInterfaceTesting::testMcuSpiInterface()
 }
 
 /**
- * @brief Verify MCU UART interface: check /dev/ttyAMA0 parameters.
+ * @brief Verify MCU UART interface: check /dev/ttyPS0 parameters.
  */
 TestOutput McuInterfaceTesting::testMcuUartInterface()
 {
     std::vector<std::string> data;
-    data.push_back("=== MCU UART Interface (/dev/ttyAMA0) ===");
+    data.push_back("=== MCU UART Interface (/dev/ttyPS0) ===");
 
-    if (!mcuPathExists("/dev/ttyAMA0"))
+    if (!mcuPathExists("/dev/ttyPS0"))
     {
-        data.push_back("[INFO] /dev/ttyAMA0 not present (enable it in the device tree)");
+        data.push_back("[INFO] /dev/ttyPS0 not present (enable it in the device tree)");
         {
             TestOutput _out;
             _out.status = hal::Status::FAIL;
@@ -288,18 +288,18 @@ TestOutput McuInterfaceTesting::testMcuUartInterface()
         }
     }
 
-    data.push_back("[PASS] /dev/ttyAMA0 present");
+    data.push_back("[PASS] /dev/ttyPS0 present");
 
     // Baud rate
-    std::string baud = mcuRunCmd("stty -F /dev/ttyAMA0 2>/dev/null | grep -oE '[0-9]{4,}'");
+    std::string baud = mcuRunCmd("stty -F /dev/ttyPS0 2>/dev/null | grep -oE '[0-9]{4,}'");
     data.push_back("[INFO] Configured baud: " + (baud.empty() ? "N/A" : baud));
 
     // Check if serial-getty is occupying the port
     std::string getty = mcuRunCmd(
-        "systemctl is-active serial-getty@ttyAMA0 2>/dev/null");
-    data.push_back("[INFO] serial-getty@ttyAMA0: " + (getty.empty() ? "inactive" : getty));
+        "systemctl is-active serial-getty@ttyPS0 2>/dev/null");
+    data.push_back("[INFO] serial-getty@ttyPS0: " + (getty.empty() ? "inactive" : getty));
     if (getty == "active")
-        data.push_back("[INFO] Disable getty for MCU use: systemctl stop serial-getty@ttyAMA0");
+        data.push_back("[INFO] Disable getty for MCU use: systemctl stop serial-getty@ttyPS0");
 
     {
         TestOutput _out;
@@ -355,7 +355,7 @@ TestOutput McuInterfaceTesting::testMcuToZionDataTransfer()
     data.push_back("[INFO] Function name 'testMcuToZionDataTransfer' verifies SPI/UART transfer on Zion platform");
 
     bool spiOk = mcuPathExists("/dev/spidev0.0");
-    bool uartOk = mcuPathExists("/dev/ttyAMA0");
+    bool uartOk = mcuPathExists("/dev/ttyPS0");
 
     if (spiOk)
     {
@@ -364,7 +364,7 @@ TestOutput McuInterfaceTesting::testMcuToZionDataTransfer()
     }
     if (uartOk)
     {
-        data.push_back("[PASS] UART /dev/ttyAMA0 available for MCU data transfer");
+        data.push_back("[PASS] UART /dev/ttyPS0 available for MCU data transfer");
         data.push_back("[INFO] UART baud range: 9600 – 921600 bps (Zion platform PL011)");
     }
     if (!spiOk && !uartOk)
@@ -395,7 +395,7 @@ TestOutput McuInterfaceTesting::testSecondaryMcuRedundancy()
     data.push_back(spi1 ? "[PASS] Secondary MCU: /dev/spidev1.0" : "[INFO] No secondary SPI MCU (/dev/spidev1.0)");
 
     // Check for second UART
-    bool uart1 = mcuPathExists("/dev/ttyAMA1") || mcuPathExists("/dev/ttyAMA10");
+    bool uart1 = mcuPathExists("/dev/ttyPS1") || mcuPathExists("/dev/ttyPS10");
     data.push_back(uart1 ? "[PASS] Secondary UART found" : "[INFO] No secondary UART MCU path");
 
     {
