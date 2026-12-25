@@ -629,7 +629,6 @@ TestOutput PcieTesting::testPciePowerManagement()
     }
 
     data.push_back("=== PCIe Power Management (Zion platform) ===");
-    data.push_back("[INFO] Zion platform supports PCIe Gen3 ASPM L0s/L1/L1.1/L1.2 and D0/D3hot/D3cold");
 
     int d0Count = 0, suspendCount = 0, unknownCount = 0;
 
