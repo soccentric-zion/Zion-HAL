@@ -7,3 +7,5 @@ add_zynq_check(gpu gpu_lib gpu_lib gpu_lib.h GpuTesting
 add_zynq_check(deep_learning_accelerator deep_learning_accelerator_lib deep_learning_accelerator_lib
     deep_learning_accelerator_lib.h DeepLearningAcceleratorTesting
     testDla1Functionality testDlaTopsVerification testDlaThermalBehavior)
+add_zynq_check(poe_hat poe_hat_lib poe_hat_lib poe_hat_lib.h PoeHatTesting
+    testPoeHatDetection testPoePowerNegotiation testPowerMonitoring testFanControl testFanSpeed testThermalProtection testVoltageRegulator testPowerDelivery)

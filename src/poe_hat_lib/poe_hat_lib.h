@@ -45,7 +45,7 @@ class PoeHatTesting : public TestBase
     /** @brief Check thermal trip point that triggers fan speed increase. */
     TestOutput testThermalProtection();
 
-    /** @brief Verify 5V rail stability via vcgencmd / power_supply sysfs. */
+    /** @brief Verify 5V rail stability on the PoE supply. */
     TestOutput testVoltageRegulator();
 
     /** @brief End-to-end power delivery: verify Pi runs under load from PoE. */
