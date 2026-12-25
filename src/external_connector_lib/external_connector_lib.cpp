@@ -182,27 +182,7 @@ TestOutput ExternalConnectorTesting::testVcuCanInterface()
  */
 TestOutput ExternalConnectorTesting::testAllConnectorPinsContinuity()
 {
-    std::vector<std::string> data;
-    data.push_back("=== Connector Pin Continuity (Zion platform I2C/SPI scan proxy) ===");
-    data.push_back("[INFO] Hardware pin continuity requires bed-of-nails fixture; software proxy used");
-
-    // I2C bus scan as proxy for physical connectivity
-    std::string i2cScan = ecRunCmd("i2cdetect -y 1 2>/dev/null | grep -v '^     '");
-    data.push_back(i2cScan.empty() ? "[INFO] I2C scan failed (no /dev/i2c-1)"
-                                   : "[PASS] I2C-1 scan:\n" + i2cScan);
-
-    // GPIO line count
-    std::string gpioCount = ecRunCmd("gpioinfo 2>/dev/null | grep -c 'line'");
-    data.push_back("[INFO] GPIO lines: " + gpioCount);
-
-    {
-        TestOutput _out;
-        _out.status = hal::Status::PASS;
-        _out.severity = hal::Severity::INFO;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("pin continuity needs a test fixture");
 }
 
 /**
@@ -210,20 +190,7 @@ TestOutput ExternalConnectorTesting::testAllConnectorPinsContinuity()
  */
 TestOutput ExternalConnectorTesting::testConnectorRetentionForce()
 {
-    std::vector<std::string> data;
-    data.push_back("=== Connector Retention Force (Zion platform) ===");
-    data.push_back("[INFO] Retention force test requires force gauge on physical connector");
-    data.push_back("[INFO] Zion platform connectors: USB-C (5 V), micro-HDMI x2 (28-AWG rated), CSI-2 FPC, USB-A x2");
-    data.push_back("[INFO] 40-pin GPIO header: TE Connectivity 2x20 0.1\" friction-fit");
-    data.push_back("[INFO] Test procedure: pull each connector at rated extraction force and verify no movement");
-    {
-        TestOutput _out;
-        _out.status = hal::Status::PASS;
-        _out.severity = hal::Severity::INFO;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("retention force needs a force gauge");
 }
 
 /**
@@ -247,31 +214,7 @@ TestOutput ExternalConnectorTesting::test12vAsilQsRPower()
  */
 TestOutput ExternalConnectorTesting::testConnectorMechanicalIntegrity()
 {
-    std::vector<std::string> data;
-    data.push_back("=== Connector Mechanical Integrity (Zion platform) ===");
-
-    // dmesg for USB disconnect events (sign of loose USB connector)
-    std::string usbDiscon = ecRunCmd("dmesg 2>/dev/null | grep -c 'USB disconnect'");
-    bool usbOk = (usbDiscon == "0");
-    data.push_back(usbOk ? "[PASS] No USB disconnect events" : "[WARN] USB disconnect events: " + usbDiscon);
-
-    // HDMI hotplug events
-    std::string hdmiHp = ecRunCmd("dmesg 2>/dev/null | grep -c -i 'hotplug\\|DP-'");
-    data.push_back("[INFO] HDMI hotplug events: " + hdmiHp);
-
-    // SD card removal
-    std::string sdRemove = ecRunCmd("dmesg 2>/dev/null | grep -c 'mmcblk0: card removed'");
-    data.push_back(sdRemove == "0" ? "[PASS] No SD card removal events"
-                                   : "[WARN] SD removals: " + sdRemove);
-
-    {
-        TestOutput _out;
-        _out.status = usbOk ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = usbOk ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("mechanical integrity needs inspection; an empty kernel log proves nothing");
 }
 
 /**
@@ -291,14 +234,8 @@ TestOutput ExternalConnectorTesting::testEtcl3j703()
     std::string speed = ecReadFile("/sys/class/net/eth0/speed");
     data.push_back("[INFO] eth0 speed: " + speed + " Mbps");
 
-    {
-        TestOutput _out;
-        _out.status = eth0 ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = eth0 ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::measured(eth0, "eth0 is not there",
+                                 data);
 }
 
 /**
@@ -314,14 +251,8 @@ TestOutput ExternalConnectorTesting::testEtcl2j704()
     data.push_back(eth1.empty() ? "[INFO] No secondary NIC (J704 ETCL2 not populated)"
                                 : "[PASS] Secondary NIC: " + eth1);
 
-    {
-        TestOutput _out;
-        _out.status = hal::Status::PASS;
-        _out.severity = hal::Severity::INFO;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::measured(!eth1.empty(), "no second network port",
+                                 data);
 }
 
 /**
@@ -336,14 +267,8 @@ TestOutput ExternalConnectorTesting::testEtc3j705()
     std::string ifaces = ecRunCmd("ip link show 2>/dev/null | grep -c '^[0-9]'");
     data.push_back("[INFO] Total network interfaces: " + ifaces);
 
-    {
-        TestOutput _out;
-        _out.status = hal::Status::PASS;
-        _out.severity = hal::Severity::INFO;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::measured(false, "a third network port is not part of this board",
+                                 data);
 }
 
 /**
@@ -365,14 +290,8 @@ TestOutput ExternalConnectorTesting::testAllEthernetPhyConnections()
     bool linkUp = (ecReadFile("/sys/class/net/eth0/carrier") == "1");
     data.push_back(linkUp ? "[PASS] eth0 carrier: link up" : "[WARN] eth0 carrier: link down");
 
-    {
-        TestOutput _out;
-        _out.status = linkUp ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = linkUp ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::measured(linkUp, "eth0 has no link",
+                                 data);
 }
 
 /**
@@ -389,14 +308,8 @@ TestOutput ExternalConnectorTesting::testCc1j709()
                           : "[INFO] /dev/video0 absent (no camera on CAM1)");
 
 
-    {
-        TestOutput _out;
-        _out.status = hal::Status::PASS;
-        _out.severity = hal::Severity::INFO;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::measured(camDev, "no camera at /dev/video0",
+                                 data);
 }
 
 /**
@@ -412,14 +325,8 @@ TestOutput ExternalConnectorTesting::testCc2j710()
     data.push_back(cam1 ? "[PASS] /dev/video1 present (camera connected to CAM0)"
                         : "[INFO] /dev/video1 absent (no camera on CAM0)");
 
-    {
-        TestOutput _out;
-        _out.status = hal::Status::PASS;
-        _out.severity = hal::Severity::INFO;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::measured(cam1, "no camera at /dev/video1",
+                                 data);
 }
 
 /**
@@ -438,14 +345,8 @@ TestOutput ExternalConnectorTesting::testCc3j711()
     bool dsiOk = !ecRunCmd("ls /sys/bus/platform/devices/*dsi* 2>/dev/null").empty();
     data.push_back(dsiOk ? "[PASS] DSI platform device present" : "[INFO] DSI not found");
 
-    {
-        TestOutput _out;
-        _out.status = hal::Status::PASS;
-        _out.severity = hal::Severity::INFO;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::measured(hdmi0 == "connected", "no display is connected to the first HDMI connector",
+                                 data);
 }
 
 /**
@@ -460,14 +361,8 @@ TestOutput ExternalConnectorTesting::testCc4j712()
     data.push_back(hdmi1.empty() ? "[INFO] HDMI-2 DRM status unavailable"
                                  : "[INFO] HDMI-2: " + hdmi1);
 
-    {
-        TestOutput _out;
-        _out.status = hal::Status::PASS;
-        _out.severity = hal::Severity::INFO;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::measured(hdmi1 == "connected", "no display is connected to the second HDMI connector",
+                                 data);
 }
 
 /**
@@ -486,14 +381,8 @@ TestOutput ExternalConnectorTesting::testSv()
     std::string usbCam = ecRunCmd("lsusb 2>/dev/null | grep -i 'camera\\|webcam\\|UVC' | head -3");
     data.push_back(usbCam.empty() ? "[INFO] No USB UVC camera" : "[PASS] USB camera: " + usbCam);
 
-    {
-        TestOutput _out;
-        _out.status = hal::Status::PASS;
-        _out.severity = hal::Severity::INFO;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::measured(!videoDevs.empty(), "no camera found",
+                                 data);
 }
 
 /**
@@ -547,14 +436,8 @@ TestOutput ExternalConnectorTesting::testEthdebugCon()
     data.push_back(usb0.empty() ? "[INFO] No USB gadget debug NIC (usb0)"
                                 : "[PASS] USB gadget NIC: " + usb0);
 
-    {
-        TestOutput _out;
-        _out.status = eth0 ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = eth0 ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::measured(eth0, "eth0 is not there",
+                                 data);
 }
 
 /**
