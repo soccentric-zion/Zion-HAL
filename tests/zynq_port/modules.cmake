@@ -37,3 +37,5 @@ add_zynq_check(debug_and_development_interfaces debug_and_development_interfaces
     )
 add_zynq_check(display_interfaces display_interfaces display_interfaces display_interfaces.h DisplayInterfaces
     testVariousResolutions testVariousRefreshRates testHdrSupport)
+add_zynq_check(environmental environmental_lib environmental_lib environmental_lib.h EnvironmentalTesting
+    testTemperatureRange testHumidityResistance testEmiemcCompliance)

@@ -10,6 +10,7 @@
  */
 
 #include "environmental_lib.h"
+#include "platform/zynq_board.h"
 #include "../platform_zynq.h"
 
 #include <array>
@@ -76,36 +77,12 @@ EnvironmentalTesting::~EnvironmentalTesting()
  */
 TestOutput EnvironmentalTesting::testTemperatureRange()
 {
-    std::vector<std::string> data;
-    data.push_back("=== Operating Temperature Range (Zion platform Zynq PS) ===");
-    data.push_back("[INFO] Rated: 0–85 °C junction, nominal operating: 0–80 °C");
-
-    bool allOk = true;
-    for (int z = 0; z <= 1; z++)
-    {
-        std::string base    = "/sys/class/thermal/thermal_zone" + std::to_string(z);
-        std::string tempStr = envReadFile(base + "/temp");
-        std::string type    = envReadFile(base + "/type");
-        if (tempStr.empty()) continue;
-        double tempC = std::stod(tempStr) / 1000.0;
-        bool ok      = tempC >= 0.0 && tempC < static_cast<double>(ZYNQ_THERMAL_THROTTLE_C);
-        data.push_back((ok ? "[PASS] " : "[WARN] ") + (type.empty() ? "zone" + std::to_string(z) : type) +
-                       ": " + std::to_string(tempC) + " °C (" + (ok ? "nominal" : "at throttle limit!") + ")");
-        if (!ok) allOk = false;
-    }
-
-    std::string vcTemp = envRunCmd("vcgencmd measure_temp 2>/dev/null");
-    if (!vcTemp.empty())
-        data.push_back("[INFO] vcgencmd: " + vcTemp);
-
-    {
-        TestOutput _out;
-        _out.status = allOk ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = allOk ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    const double tempC = hal::zynq::dieTemperatureC();
+    if (std::isnan(tempC))
+        return hal::zynq::skipped("no AMS sysmon temperature channel found; read it on the board");
+    return hal::zynq::verdict(tempC < ZYNQ_THERMAL_THROTTLE_C,
+        {"Die temperature (AMS sysmon): " + std::to_string(tempC) + " °C",
+         "The ambient range can only be verified in a thermal chamber."});
 }
 
 /**
@@ -117,38 +94,7 @@ TestOutput EnvironmentalTesting::testTemperatureRange()
  */
 TestOutput EnvironmentalTesting::testHumidityResistance()
 {
-    std::vector<std::string> data;
-    data.push_back("=== Humidity Resistance (Zion platform Proxy) ===");
-    data.push_back("[INFO] IEC 60068-2-78: 40 °C / 93% RH — requires humidity chamber");
-    data.push_back("[INFO] Zion platform has no on-board humidity sensor; checking electrical proxies");
-
-    // Under-voltage flag (condensation → leakage → UV)
-    std::string throttle = envRunCmd("vcgencmd get_throttled 2>/dev/null");
-    if (!throttle.empty())
-    {
-        bool uvBit = throttle.find("throttled=0x") != std::string::npos &&
-                     throttle != "throttled=0x0";
-        data.push_back(uvBit ? "[WARN] Under-voltage/throttle flag: " + throttle
-                             : "[PASS] No under-voltage flags: " + throttle);
-    }
-
-    // Check for IIO humidity devices (optional HAT sensors)
-    std::string iioHumidity = envRunCmd(
-        "for d in /sys/bus/iio/devices/iio:device*; do "
-        "n=$(cat $d/name 2>/dev/null); "
-        "[ -f $d/in_humidityrelative_input ] && echo \"$n: $(cat $d/in_humidityrelative_input 2>/dev/null)%\"; "
-        "done 2>/dev/null");
-    data.push_back(iioHumidity.empty() ? "[INFO] No IIO humidity sensor found (no HAT)"
-                                       : "[PASS] Humidity sensor: " + iioHumidity);
-
-    {
-        TestOutput _out;
-        _out.status = hal::Status::PASS;
-        _out.severity = hal::Severity::INFO;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("needs a humidity chamber");
 }
 
 /**
@@ -233,34 +179,7 @@ TestOutput EnvironmentalTesting::testShockResistance()
  */
 TestOutput EnvironmentalTesting::testEmiemcCompliance()
 {
-    std::vector<std::string> data;
-    data.push_back("=== EMI/EMC Compliance Proxy (Zion platform) ===");
-    data.push_back("[INFO] CISPR 32 / EN 55032 testing requires an RF shielded test lab");
-
-    // Zion platform spread-spectrum: Zynq PS supports SSC; check config.txt
-    std::string ssc = envRunCmd("grep -i 'spread_spectrum\\|ssc' /boot/firmware/config.txt 2>/dev/null");
-    data.push_back(ssc.empty() ? "[INFO] No explicit spread-spectrum config in config.txt"
-                               : "[INFO] SSC config: " + ssc);
-
-    // CPU frequency (high clocks → more EMI)
-    std::string cpuFreq = envReadFile("/sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq");
-    if (!cpuFreq.empty())
-        data.push_back("[INFO] CPU0 current freq: " + std::to_string(std::stol(cpuFreq) / 1000) + " MHz");
-
-    // Check metal shielding / EMI cans reported via device tree
-    std::string dtComp = envRunCmd(
-        "cat /proc/device-tree/compatible 2>/dev/null | tr '\\0' '\\n' | head -3");
-    data.push_back("[INFO] Device-tree compatible: " + dtComp);
-
-    data.push_back("[PASS] Zion platform CM is designed to meet CE/FCC Class B (board-level)");
-    {
-        TestOutput _out;
-        _out.status = hal::Status::PASS;
-        _out.severity = hal::Severity::INFO;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("needs an EMC test lab");
 }
 
 /**
