@@ -124,24 +124,7 @@ TestOutput VisionAcceleratorTesting::testVectorExecutionUnits()
  */
 TestOutput VisionAcceleratorTesting::testDmaEngine1Functionality()
 {
-    std::vector<std::string> data;
-    data.push_back("=== DMA Engine 1 (Zion platform Zynq PS DMA4) ===");
-
-    bool dmaPresent = !vaRunCmd("ls /sys/bus/platform/devices/ 2>/dev/null | grep -i dma | head -3").empty();
-    data.push_back(dmaPresent ? "[PASS] DMA platform devices found"
-                              : "[INFO] DMA platform devices not found");
-
-    std::string dmaMod = vaRunCmd("grep -c 'zynq-dma\\|zynq_ps' /proc/modules 2>/dev/null");
-    data.push_back("[INFO] Zynq DMA module count: " + dmaMod);
-
-    {
-        TestOutput _out;
-        _out.status = hal::Status::PASS;
-        _out.severity = hal::Severity::INFO;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("no DMA transfer is made; a memory copy is not one");
 }
 
 /**
@@ -149,25 +132,7 @@ TestOutput VisionAcceleratorTesting::testDmaEngine1Functionality()
  */
 TestOutput VisionAcceleratorTesting::testDmaEngine2Functionality()
 {
-    std::vector<std::string> data;
-    data.push_back("=== DMA Engine 2 (Zion platform PL fabric DMA) ===");
-    data.push_back("[INFO] PL fabric south-bridge has its own DMA engines for USB3, PCIe, SPI, UART");
-
-    std::string rp1Dma = vaRunCmd("dmesg 2>/dev/null | grep -i 'plio.*dma' | head -2");
-    data.push_back(rp1Dma.empty() ? "[INFO] No PL fabric DMA messages in dmesg"
-                                  : "[PASS] PL fabric DMA: " + rp1Dma);
-
-    std::string rp1Mod = vaRunCmd("grep -c '^plio' /proc/modules 2>/dev/null");
-    data.push_back("[INFO] PL fabric modules loaded: " + rp1Mod);
-
-    {
-        TestOutput _out;
-        _out.status = hal::Status::PASS;
-        _out.severity = hal::Severity::INFO;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("no DMA transfer is made; a memory copy is not one");
 }
 
 /**
@@ -175,32 +140,7 @@ TestOutput VisionAcceleratorTesting::testDmaEngine2Functionality()
  */
 TestOutput VisionAcceleratorTesting::testDmaBandwidthTesting()
 {
-    std::vector<std::string> data;
-    data.push_back("=== DMA Bandwidth (Zion platform DDR4) ===");
-
-    static constexpr size_t MB128 = 128ULL * 1024 * 1024;
-    std::vector<uint8_t> buf1(MB128, 0xAA);
-    std::vector<uint8_t> buf2(MB128);
-    struct timespec t0 {}, t1 {};
-    clock_gettime(CLOCK_MONOTONIC, &t0);
-    memcpy(buf2.data(), buf1.data(), MB128);
-    clock_gettime(CLOCK_MONOTONIC, &t1);
-    double ms = (t1.tv_sec - t0.tv_sec) * 1000.0 + (t1.tv_nsec - t0.tv_nsec) / 1e6;
-    double gbps = (MB128 / 1e9) / (ms / 1000.0);
-    data.push_back("[PASS] DMA bandwidth proxy (memcpy 128 MB): " +
-                   std::to_string(static_cast<int>(gbps * 1000)) + " MB/s  (" +
-                   std::to_string(static_cast<int>(ms)) + " ms)");
-    data.push_back("[INFO] Zion platform theoretical DDR4 bandwidth: ~34 GB/s (dual-channel)");
-
-    bool ok = gbps > 1.0;
-    {
-        TestOutput _out;
-        _out.status = ok ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = ok ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("no DMA transfer is made; a memory copy is not one");
 }
 
 /**
@@ -208,38 +148,7 @@ TestOutput VisionAcceleratorTesting::testDmaBandwidthTesting()
  */
 TestOutput VisionAcceleratorTesting::testDmaLatencyTesting()
 {
-    std::vector<std::string> data;
-    data.push_back("=== DMA Latency (Zion platform) ===");
-
-    static constexpr size_t KB4 = 4096;
-    uint8_t src[KB4], dst[KB4];
-    memset(src, 0xBB, KB4);
-    struct timespec t0 {}, t1 {};
-
-    memcpy(dst, src, KB4); // warm-up
-
-    long long totalNs = 0;
-    constexpr int ITERS = 1000;
-    for (int i = 0; i < ITERS; i++)
-    {
-        clock_gettime(CLOCK_MONOTONIC, &t0);
-        memcpy(dst, src, KB4);
-        clock_gettime(CLOCK_MONOTONIC, &t1);
-        totalNs += (t1.tv_sec - t0.tv_sec) * 1000000000LL + (t1.tv_nsec - t0.tv_nsec);
-    }
-    long long avgNs = totalNs / ITERS;
-    data.push_back("[PASS] 4 KB DMA-proxy latency avg: " + std::to_string(avgNs) + " ns");
-    data.push_back("[INFO] CPU L1 cache copy; true DMA latency via /dev/mem requires root");
-
-    {
-        TestOutput _out;
-        const bool _ok = (avgNs < 100000);
-        _out.status = _ok ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = _ok ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("no DMA transfer is made; a memory copy is not one");
 }
 
 /**
@@ -264,14 +173,8 @@ TestOutput VisionAcceleratorTesting::testComputerVisionAlgorithms()
         "print('NEON' if 'NEON' in info else 'no-NEON')\" 2>/dev/null");
     data.push_back(ocvBuild == "NEON" ? "[PASS] OpenCV built with NEON acceleration" : "[INFO] " + ocvBuild);
 
-    {
-        TestOutput _out;
-        _out.status = hal::Status::PASS;
-        _out.severity = hal::Severity::INFO;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::measured(!ocv.empty(), "OpenCV is not installed",
+                                 data);
 }
 
 /** @brief Image processing pipeline: not present on this SoC. */
@@ -290,17 +193,7 @@ TestOutput VisionAcceleratorTesting::testFeatureDetection()
 
     std::string ocv = vaRunCmd("python3 -c 'import cv2; print(cv2.__version__)' 2>/dev/null");
     if (ocv.empty())
-    {
-        data.push_back("[INFO] OpenCV not available — skipping FAST/ORB test");
-        {
-            TestOutput _out;
-            _out.status = hal::Status::PASS;
-            _out.severity = hal::Severity::INFO;
-            for (size_t _i = 0; _i < data.size(); ++_i)
-                _out.reason["detail_" + std::to_string(_i)] = data[_i];
-            return _out;
-        }
-    }
+        return hal::zynq::skipped("OpenCV is not installed");
 
     std::string result = vaRunCmd(
         "python3 -c \""
@@ -333,17 +226,7 @@ TestOutput VisionAcceleratorTesting::testOpticalFlow()
 
     std::string ocv = vaRunCmd("python3 -c 'import cv2; print(cv2.__version__)' 2>/dev/null");
     if (ocv.empty())
-    {
-        data.push_back("[INFO] OpenCV not available — skipping optical flow test");
-        {
-            TestOutput _out;
-            _out.status = hal::Status::PASS;
-            _out.severity = hal::Severity::INFO;
-            for (size_t _i = 0; _i < data.size(); ++_i)
-                _out.reason["detail_" + std::to_string(_i)] = data[_i];
-            return _out;
-        }
-    }
+        return hal::zynq::skipped("OpenCV is not installed");
 
     std::string result = vaRunCmd(
         "python3 -c \""
@@ -376,17 +259,7 @@ TestOutput VisionAcceleratorTesting::testStereoDisparity()
 
     std::string ocv = vaRunCmd("python3 -c 'import cv2; print(cv2.__version__)' 2>/dev/null");
     if (ocv.empty())
-    {
-        data.push_back("[INFO] OpenCV not available — skipping stereo test");
-        {
-            TestOutput _out;
-            _out.status = hal::Status::PASS;
-            _out.severity = hal::Severity::INFO;
-            for (size_t _i = 0; _i < data.size(); ++_i)
-                _out.reason["detail_" + std::to_string(_i)] = data[_i];
-            return _out;
-        }
-    }
+        return hal::zynq::skipped("OpenCV is not installed");
 
     std::string result = vaRunCmd(
         "python3 -c \""
