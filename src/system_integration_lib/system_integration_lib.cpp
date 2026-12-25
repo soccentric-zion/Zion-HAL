@@ -78,6 +78,7 @@ SystemIntegrationTesting::~SystemIntegrationTesting()
  */
 TestOutput SystemIntegrationTesting::testConcurrentOperationOfAllSubsystems()
 {
+    hal::Metrics metrics;
     std::vector<std::string> data;
     data.push_back("=== Concurrent Subsystem Operation (Zion platform Zynq PS) ===");
 
@@ -97,6 +98,8 @@ TestOutput SystemIntegrationTesting::testConcurrentOperationOfAllSubsystems()
     sysinfo(&si);
     long long totalMb = static_cast<long long>(si.totalram) * si.mem_unit / (1024 * 1024);
     long long freeMb  = static_cast<long long>(si.freeram)  * si.mem_unit / (1024 * 1024);
+    hal::report(metrics, "free_memory_mb", static_cast<double>(freeMb));
+    hal::report(metrics, "total_memory_mb", static_cast<double>(totalMb));
     data.push_back("[INFO] RAM total: " + std::to_string(totalMb) +
                    " MB  free: " + std::to_string(freeMb) + " MB");
 
@@ -115,6 +118,7 @@ TestOutput SystemIntegrationTesting::testConcurrentOperationOfAllSubsystems()
 
     {
         TestOutput _out;
+        _out.metrics = metrics;
         _out.status = (totalMb > 0) ? hal::Status::PASS : hal::Status::FAIL;
         _out.severity = (totalMb > 0) ? hal::Severity::INFO : hal::Severity::ERROR;
         for (size_t _i = 0; _i < data.size(); ++_i)
@@ -167,6 +171,7 @@ TestOutput SystemIntegrationTesting::testResourceContentionHandling()
  */
 TestOutput SystemIntegrationTesting::testSystemBottleneckIdentification()
 {
+    hal::Metrics metrics;
     std::vector<std::string> data;
     data.push_back("=== System Bottleneck Identification (Zion platform) ===");
 
@@ -188,6 +193,7 @@ TestOutput SystemIntegrationTesting::testSystemBottleneckIdentification()
     long long total = (s2[0]-s1[0]) + (s2[1]-s1[1]) + (s2[2]-s1[2]) + (s2[3]-s1[3]);
     long long idle  = s2[3] - s1[3];
     int utilPct = (total > 0) ? static_cast<int>(100 * (total - idle) / total) : 0;
+    hal::report(metrics, "memory_used_percent", static_cast<double>(utilPct));
     data.push_back("[INFO] CPU utilisation (0.5 s sample): " + std::to_string(utilPct) + "%");
 
     // Memory bandwidth bottleneck
@@ -200,6 +206,7 @@ TestOutput SystemIntegrationTesting::testSystemBottleneckIdentification()
 
     {
         TestOutput _out;
+        _out.metrics = metrics;
         _out.status = hal::Status::PASS;
         _out.severity = hal::Severity::INFO;
         for (size_t _i = 0; _i < data.size(); ++_i)
@@ -213,6 +220,7 @@ TestOutput SystemIntegrationTesting::testSystemBottleneckIdentification()
  */
 TestOutput SystemIntegrationTesting::testEndtoendLatency()
 {
+    hal::Metrics metrics;
     std::vector<std::string> data;
     data.push_back("=== End-to-End Latency (Zion platform POSIX clocks) ===");
 
@@ -222,6 +230,7 @@ TestOutput SystemIntegrationTesting::testEndtoendLatency()
     std::string ver = siRunCmd("cat /proc/version 2>/dev/null");
     clock_gettime(CLOCK_MONOTONIC, &t1);
     long long ns = (t1.tv_sec - t0.tv_sec) * 1000000000LL + (t1.tv_nsec - t0.tv_nsec);
+    hal::report(metrics, "command_latency_us", static_cast<double>(ns / 1000));
     data.push_back("[INFO] Kernel read latency: " + std::to_string(ns / 1000) + " µs");
 
     // Memory copy latency (1 MB)
@@ -232,6 +241,7 @@ TestOutput SystemIntegrationTesting::testEndtoendLatency()
     memcpy(dst.data(), src.data(), BUF_SIZE);
     clock_gettime(CLOCK_MONOTONIC, &t1);
     long long memNs = (t1.tv_sec - t0.tv_sec) * 1000000000LL + (t1.tv_nsec - t0.tv_nsec);
+    hal::report(metrics, "memory_latency_us", static_cast<double>(memNs / 1000));
     data.push_back("[PASS] 1 MB memcpy latency: " + std::to_string(memNs / 1000) + " µs");
 
     // GPIO latency proxy via /sys/class/gpio or kernel event
@@ -242,6 +252,7 @@ TestOutput SystemIntegrationTesting::testEndtoendLatency()
     bool ok = (memNs > 0 && memNs < 50000000LL); // < 50 ms
     {
         TestOutput _out;
+        _out.metrics = metrics;
         _out.status = ok ? hal::Status::PASS : hal::Status::FAIL;
         _out.severity = ok ? hal::Severity::INFO : hal::Severity::ERROR;
         for (size_t _i = 0; _i < data.size(); ++_i)

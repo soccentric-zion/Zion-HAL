@@ -30,3 +30,5 @@ add_metrics_check(can_bus can_bus_lib can_bus_lib can_bus_lib.h CanBusTesting
     testCanInterfacePresence:interface_count)
 add_metrics_check(watchdog_and_reset watchdog_and_reset_lib watchdog_and_reset_lib watchdog_and_reset_lib.h WatchdogAndResetTesting
     )
+add_metrics_check(system_integration system_integration_lib system_integration_lib system_integration_lib.h SystemIntegrationTesting
+    testEndtoendLatency:memory_latency_us testSystemBottleneckIdentification:memory_used_percent)
