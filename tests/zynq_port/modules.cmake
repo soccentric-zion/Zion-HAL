@@ -1,5 +1,5 @@
 add_zynq_check(thermal_management thermal_management_lib thermal_management_lib thermal_management_lib.h ThermalManagementTesting
-    testSocJunctionTemperature testGpuTemperature testCpuTemperature testThermalThrottlingThresholds)
+    testSocJunctionTemperature testGpuTemperature testCpuTemperature testThermalThrottlingThresholds testCoolingSolutionEffectiveness testSustainedThermalPerformance testThermalRecoveryTime)
 add_zynq_check(cpu cpu_lib cpu_lib cpu_lib.h CpuTesting testL3Cache testCpuThermalThrottling testDmaOperations)
 add_zynq_check(gpu gpu_lib gpu_lib gpu_lib.h GpuTesting
     testCudaCoresFunctionality testTensorCoresOperation testStreamingMultiprocessorsAll16Sms

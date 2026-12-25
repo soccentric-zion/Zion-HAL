@@ -382,6 +382,8 @@ TestOutput ThermalManagementTesting::testCoolingSolutionEffectiveness()
 
     double tempBefore = readSocTempC();
     hal::report(metrics, "temperature_before_c", static_cast<double>(tempBefore));
+    if (tempBefore < 0)
+        return hal::zynq::skipped("no temperature sensor");
     data.push_back("Temperature before stress: " + std::to_string(tempBefore) + " °C");
 
     // Run 3-second CPU stress on all 4 cores
@@ -470,6 +472,8 @@ TestOutput ThermalManagementTesting::testSustainedThermalPerformance()
 
     double tempBefore = readSocTempC();
     hal::report(metrics, "temperature_before_c", static_cast<double>(tempBefore));
+    if (tempBefore < 0)
+        return hal::zynq::skipped("no temperature sensor");
     data.push_back("Initial: T=" + std::to_string(tempBefore) + " °C, " +
                    "freq=" + std::to_string(freqBefore / 1000) + " MHz");
 
@@ -537,6 +541,8 @@ TestOutput ThermalManagementTesting::testThermalRecoveryTime()
 
     double peakC = readSocTempC();
     hal::report(metrics, "peak_temperature_c", static_cast<double>(peakC));
+    if (peakC < 0)
+        return hal::zynq::skipped("no temperature sensor");
     data.push_back("Peak temperature after 3s stress: " + std::to_string(peakC) + " °C");
 
     // Wait up to 30s for recovery to within 10°C of baseline
@@ -581,7 +587,6 @@ TestOutput ThermalManagementTesting::testThermalRecoveryTime()
 TestOutput ThermalManagementTesting::testFanControl()
 {
     std::vector<std::string> data;
-    bool passed = true;
 
     data.push_back("Zion platform Active Cooler fan control (PL fabric PWM fan connector)");
 
@@ -628,14 +633,8 @@ TestOutput ThermalManagementTesting::testFanControl()
         data.push_back("PASS: Fan control interface detected.");
     }
 
-    {
-        TestOutput _out;
-        _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::measured(fanFound, "no fan control interface",
+                                 data);
 }
 std::vector<TestResult> ThermalManagementTesting::runAllTests()
 {
