@@ -122,6 +122,7 @@ SystemMemoryTesting::~SystemMemoryTesting()
 // ---------------------------------------------------------------------------
 TestOutput SystemMemoryTesting::testAll64gbMemoryAccessibility()
 {
+    hal::Metrics metrics;
     std::vector<std::string> data;
     bool passed = true;
 
@@ -132,6 +133,7 @@ TestOutput SystemMemoryTesting::testAll64gbMemoryAccessibility()
     sysinfo(&si);
     long long totalBytes = static_cast<long long>(si.totalram) * si.mem_unit;
     double totalGB = totalBytes / (1024.0 * 1024.0 * 1024.0);
+    hal::report(metrics, "total_memory_gb", static_cast<double>(totalGB));
     data.push_back("Total RAM (sysinfo): " + std::to_string(totalGB) + " GB");
 
     long long meminfoTotal = parseMeminfo("MemTotal:");
@@ -150,6 +152,7 @@ TestOutput SystemMemoryTesting::testAll64gbMemoryAccessibility()
 
     {
         TestOutput _out;
+        _out.metrics = metrics;
         _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
         _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
         for (size_t _i = 0; _i < data.size(); ++_i)
@@ -238,6 +241,7 @@ TestOutput SystemMemoryTesting::testMemoryClockFrequency()
 // ---------------------------------------------------------------------------
 TestOutput SystemMemoryTesting::testMemoryBandwidth()
 {
+    hal::Metrics metrics;
     std::vector<std::string> data;
     bool passed = true;
 
@@ -247,6 +251,7 @@ TestOutput SystemMemoryTesting::testMemoryBandwidth()
     const size_t BUF = 256 * 1024 * 1024; // 256 MB
     double bwGBs = measureMemBandwidthGBs(BUF, 2.0);
 
+    hal::report(metrics, "bandwidth_gbps", static_cast<double>(bwGBs));
     data.push_back("Measured bandwidth: " + std::to_string(bwGBs) + " GB/s");
     data.push_back("Theoretical peak: ~" + std::to_string(MEM_BW) + " GB/s");
     data.push_back("Minimum threshold: " + std::to_string(MEM_BW_MIN_GBS) + " GB/s");
@@ -260,6 +265,7 @@ TestOutput SystemMemoryTesting::testMemoryBandwidth()
 
     {
         TestOutput _out;
+        _out.metrics = metrics;
         _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
         _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
         for (size_t _i = 0; _i < data.size(); ++_i)
@@ -274,6 +280,7 @@ TestOutput SystemMemoryTesting::testMemoryBandwidth()
 // ---------------------------------------------------------------------------
 TestOutput SystemMemoryTesting::testMemoryLatencyMeasurements()
 {
+    hal::Metrics metrics;
     std::vector<std::string> data;
     bool passed = true;
 
@@ -281,10 +288,12 @@ TestOutput SystemMemoryTesting::testMemoryLatencyMeasurements()
 
     // L1 cache (~32 KB)
     double l1 = measureMemLatencyNs(16 * 1024, 5000000);
+    hal::report(metrics, "l1_latency_ns", static_cast<double>(l1));
     data.push_back("~L1 cache (16 KB):  " + std::to_string(l1) + " ns");
 
     // L2 cache (~512 KB)
     double l2 = measureMemLatencyNs(256 * 1024, 2000000);
+    hal::report(metrics, "l2_latency_ns", static_cast<double>(l2));
     data.push_back("~L2 cache (256 KB): " + std::to_string(l2) + " ns");
 
     // L3 cache (Zion platform has no L3, but larger L2 = 512KB/core)
@@ -293,6 +302,7 @@ TestOutput SystemMemoryTesting::testMemoryLatencyMeasurements()
 
     // DRAM (~64 MB)
     double dram = measureMemLatencyNs(64 * 1024 * 1024, 100000);
+    hal::report(metrics, "dram_latency_ns", static_cast<double>(dram));
     data.push_back("DRAM (64 MB):       " + std::to_string(dram) + " ns");
 
     // Latency sanity: DRAM should be > L1
@@ -305,6 +315,7 @@ TestOutput SystemMemoryTesting::testMemoryLatencyMeasurements()
 
     {
         TestOutput _out;
+        _out.metrics = metrics;
         _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
         _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
         for (size_t _i = 0; _i < data.size(); ++_i)
@@ -405,6 +416,7 @@ TestOutput SystemMemoryTesting::testMemoryThermalBehavior()
 // ---------------------------------------------------------------------------
 TestOutput SystemMemoryTesting::testSequentialReadwritePerformance()
 {
+    hal::Metrics metrics;
     std::vector<std::string> data;
     bool passed = true;
 
@@ -414,6 +426,7 @@ TestOutput SystemMemoryTesting::testSequentialReadwritePerformance()
 
     // Read bandwidth (memcpy from src to dst)
     double readBw  = measureMemBandwidthGBs(BUF, 1.5);
+    hal::report(metrics, "read_bandwidth_gbps", static_cast<double>(readBw));
     data.push_back("Sequential memcpy (read+write): " + std::to_string(readBw) + " GB/s");
 
     // Write-only via memset
@@ -426,6 +439,7 @@ TestOutput SystemMemoryTesting::testSequentialReadwritePerformance()
             ++iters;
         }
         double writeBw = static_cast<double>(iters) * BUF / (1024.0 * 1024.0 * 1024.0);
+        hal::report(metrics, "write_bandwidth_gbps", static_cast<double>(writeBw));
         data.push_back("Sequential memset (write-only): " + std::to_string(writeBw) + " GB/s");
     }
 
@@ -439,6 +453,7 @@ TestOutput SystemMemoryTesting::testSequentialReadwritePerformance()
 
     {
         TestOutput _out;
+        _out.metrics = metrics;
         _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
         _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
         for (size_t _i = 0; _i < data.size(); ++_i)
@@ -453,12 +468,14 @@ TestOutput SystemMemoryTesting::testSequentialReadwritePerformance()
 // ---------------------------------------------------------------------------
 TestOutput SystemMemoryTesting::testRandomReadwritePerformance()
 {
+    hal::Metrics metrics;
     std::vector<std::string> data;
     bool passed = true;
 
     data.push_back("Random memory access performance (64 MB, pointer-chasing)");
 
     double latNs = measureMemLatencyNs(64 * 1024 * 1024, 500000);
+    hal::report(metrics, "latency_ns", static_cast<double>(latNs));
     data.push_back("Random read latency (DRAM region): " + std::to_string(latNs) + " ns");
 
     // DDR4 typical random access latency: ~80–120 ns
@@ -471,6 +488,7 @@ TestOutput SystemMemoryTesting::testRandomReadwritePerformance()
 
     {
         TestOutput _out;
+        _out.metrics = metrics;
         _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
         _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
         for (size_t _i = 0; _i < data.size(); ++_i)
@@ -586,6 +604,7 @@ TestOutput SystemMemoryTesting::testMemoryFragmentationHandling()
 // ---------------------------------------------------------------------------
 TestOutput SystemMemoryTesting::testOutofmemoryConditions()
 {
+    hal::Metrics metrics;
     std::vector<std::string> data;
     bool passed = true;
 
@@ -599,6 +618,7 @@ TestOutput SystemMemoryTesting::testOutofmemoryConditions()
 
     if (totalBytes > 0) data.push_back("Total RAM:     " + std::to_string(totalBytes / (1024*1024)) + " MB");
     if (freeBytes  > 0) data.push_back("Free RAM:      " + std::to_string(freeBytes  / (1024*1024)) + " MB");
+    hal::report(metrics, "available_memory_mb", static_cast<double>(availBytes / (1024*1024)));
     if (availBytes > 0) data.push_back("Available RAM: " + std::to_string(availBytes / (1024*1024)) + " MB");
     if (swapTotal  > 0) data.push_back("Swap total:    " + std::to_string(swapTotal  / (1024*1024)) + " MB");
     if (swapFree   > 0) data.push_back("Swap free:     " + std::to_string(swapFree   / (1024*1024)) + " MB");
@@ -620,6 +640,7 @@ TestOutput SystemMemoryTesting::testOutofmemoryConditions()
 
     {
         TestOutput _out;
+        _out.metrics = metrics;
         _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
         _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
         for (size_t _i = 0; _i < data.size(); ++_i)
@@ -634,6 +655,7 @@ TestOutput SystemMemoryTesting::testOutofmemoryConditions()
 // ---------------------------------------------------------------------------
 TestOutput SystemMemoryTesting::testMemoryLeaksDetection()
 {
+    hal::Metrics metrics;
     std::vector<std::string> data;
     bool passed = true;
 
@@ -668,6 +690,7 @@ TestOutput SystemMemoryTesting::testMemoryLeaksDetection()
     data.push_back("VmRSS after:  " + std::to_string(rssAfter) + " kB");
 
     long long delta = (rssBefore > 0 && rssAfter > 0) ? rssAfter - rssBefore : 0LL;
+    hal::report(metrics, "rss_growth_kb", static_cast<double>(delta));
     data.push_back("VmRSS delta:  " + std::to_string(delta) + " kB");
 
     if (delta > 10 * 1024) { // >10 MB growth = suspicious
@@ -679,6 +702,7 @@ TestOutput SystemMemoryTesting::testMemoryLeaksDetection()
 
     {
         TestOutput _out;
+        _out.metrics = metrics;
         _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
         _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
         for (size_t _i = 0; _i < data.size(); ++_i)
@@ -742,6 +766,7 @@ TestOutput SystemMemoryTesting::testDmaTofromMemory()
 // ---------------------------------------------------------------------------
 TestOutput SystemMemoryTesting::testConcurrentMemoryAccessPatterns()
 {
+    hal::Metrics metrics;
     std::vector<std::string> data;
     bool passed = true;
 
@@ -767,6 +792,7 @@ TestOutput SystemMemoryTesting::testConcurrentMemoryAccessPatterns()
         data.push_back("Thread " + std::to_string(i) + " bandwidth: " + std::to_string(bws[i]) + " GB/s");
         totalBw += bws[i];
     }
+    hal::report(metrics, "bandwidth_gbps", static_cast<double>(totalBw));
     data.push_back("Aggregate bandwidth: " + std::to_string(totalBw) + " GB/s");
     data.push_back("Wall-clock time: " + std::to_string(elapsed) + " s");
 
@@ -779,6 +805,7 @@ TestOutput SystemMemoryTesting::testConcurrentMemoryAccessPatterns()
 
     {
         TestOutput _out;
+        _out.metrics = metrics;
         _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
         _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
         for (size_t _i = 0; _i < data.size(); ++_i)
