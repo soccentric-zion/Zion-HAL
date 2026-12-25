@@ -1,0 +1,2 @@
+add_metrics_check(cpu cpu_lib cpu_lib cpu_lib.h CpuTesting
+    testAll12CpuCoresFunctionality:cores_online testCpuThermalThrottling:temperature_c testL1Cache:latency_ns testL2Cache:latency_ns,bandwidth_gbps testContextSwitchingPerformance:context_switch_us testInterruptLatency:jitter_avg_us,jitter_max_us)

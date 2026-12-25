@@ -112,6 +112,7 @@ CpuTesting::~CpuTesting()
 // ---------------------------------------------------------------------------
 TestOutput CpuTesting::testAll12CpuCoresFunctionality()
 {
+    hal::Metrics metrics;
     std::vector<std::string> data;
     bool passed = true;
 
@@ -134,6 +135,7 @@ TestOutput CpuTesting::testAll12CpuCoresFunctionality()
     }
 
     data.push_back("Online bitmap: " + (onlineStr.empty() ? "(unavailable)" : onlineStr));
+    hal::report(metrics, "cores_online", static_cast<double>(onlineCount));
     data.push_back("Online cores detected: " + std::to_string(onlineCount));
     data.push_back("Expected cores: " + std::to_string(CPU_CORES));
 
@@ -172,6 +174,7 @@ TestOutput CpuTesting::testAll12CpuCoresFunctionality()
         data.push_back("All " + std::to_string(CPU_CORES) + " Cortex-A53 cores are online and functional.");
     {
         TestOutput _out;
+        _out.metrics = metrics;
         _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
         _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
         for (size_t _i = 0; _i < data.size(); ++_i)
@@ -186,6 +189,7 @@ TestOutput CpuTesting::testAll12CpuCoresFunctionality()
 // ---------------------------------------------------------------------------
 TestOutput CpuTesting::testCpuCoreFrequencyScaling()
 {
+    hal::Metrics metrics;
     std::vector<std::string> data;
     bool passed = true;
     int validCores = 0;
@@ -212,6 +216,7 @@ TestOutput CpuTesting::testCpuCoreFrequencyScaling()
         }
         if (curMHz < CPU_MIN_FREQ_MHZ || curMHz > maxMHz + 200.0) {
             passed = false;
+            hal::reportPeak(metrics, "frequency_mhz", static_cast<double>(curMHz));
             data.push_back("  FAIL: cur freq " + std::to_string(curMHz) + " MHz out of valid range.");
         }
         ++validCores;
@@ -226,6 +231,7 @@ TestOutput CpuTesting::testCpuCoreFrequencyScaling()
     }
     {
         TestOutput _out;
+        _out.metrics = metrics;
         _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
         _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
         for (size_t _i = 0; _i < data.size(); ++_i)
@@ -458,7 +464,7 @@ TestOutput CpuTesting::testCpuThermalThrottling()
     std::vector<std::string> data = {
         "Die temperature (AMS sysmon): " + std::to_string(tempC) + " C",
         "Warning threshold: " + std::to_string(CPU_TEMP_WARNING_C) + " C"};
-    return hal::zynq::verdict(tempC < CPU_TEMP_WARNING_C, data);
+    return hal::zynq::verdict(tempC < CPU_TEMP_WARNING_C, data, {{"temperature_c", tempC}});
 }
 
 // ---------------------------------------------------------------------------
@@ -513,6 +519,7 @@ TestOutput CpuTesting::testCpuPowerStatesAndTransitions()
 // ---------------------------------------------------------------------------
 TestOutput CpuTesting::testL1Cache()
 {
+    hal::Metrics metrics;
     std::vector<std::string> data;
     bool passed = true;
 
@@ -535,6 +542,7 @@ TestOutput CpuTesting::testL1Cache()
     double latencyNs = (totalSec / ITERATIONS) * 1e9;
 
     data.push_back("L1 cache buffer: " + std::to_string(L1_SIZE / 1024) + " KB");
+    hal::report(metrics, "latency_ns", static_cast<double>(latencyNs));
     data.push_back("Avg access latency: " + std::to_string(latencyNs) + " ns");
     if (latencyNs > 10.0)
         data.push_back("WARNING: L1 latency " + std::to_string(latencyNs) + " ns > 10 ns.");
@@ -552,6 +560,7 @@ TestOutput CpuTesting::testL1Cache()
     }
     {
         TestOutput _out;
+        _out.metrics = metrics;
         _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
         _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
         for (size_t _i = 0; _i < data.size(); ++_i)
@@ -567,6 +576,7 @@ TestOutput CpuTesting::testL1Cache()
 // ---------------------------------------------------------------------------
 TestOutput CpuTesting::testL2Cache()
 {
+    hal::Metrics metrics;
     std::vector<std::string> data;
     bool passed = true;
 
@@ -590,7 +600,9 @@ TestOutput CpuTesting::testL2Cache()
     double bwGBs = (static_cast<double>(ITERATIONS) * STRIDE) / (totalSec * 1e9);
 
     data.push_back("L2 cache buffer: " + std::to_string(L2_SIZE / 1024) + " KB");
+    hal::report(metrics, "latency_ns", static_cast<double>(latencyNs));
     data.push_back("Avg access latency: " + std::to_string(latencyNs) + " ns");
+    hal::report(metrics, "bandwidth_gbps", static_cast<double>(bwGBs));
     data.push_back("Effective bandwidth: " + std::to_string(bwGBs) + " GB/s");
     if (latencyNs > 50.0)
         data.push_back("WARNING: L2 latency " + std::to_string(latencyNs) + " ns > 50 ns.");
@@ -599,6 +611,7 @@ TestOutput CpuTesting::testL2Cache()
 
     {
         TestOutput _out;
+        _out.metrics = metrics;
         _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
         _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
         for (size_t _i = 0; _i < data.size(); ++_i)
@@ -784,6 +797,7 @@ TestOutput CpuTesting::testCacheLineInvalidation()
 // ---------------------------------------------------------------------------
 TestOutput CpuTesting::testCacheBandwidthAndLatency()
 {
+    hal::Metrics metrics;
     std::vector<std::string> data;
     bool passed = true;
 
@@ -806,6 +820,7 @@ TestOutput CpuTesting::testCacheBandwidthAndLatency()
         data.push_back("Pass " + std::to_string(p + 1) + ": " + std::to_string(bwGB) + " GB/s");
     }
 
+    hal::report(metrics, "bandwidth_gbps", static_cast<double>(bestBW));
     data.push_back("Best read bandwidth: " + std::to_string(bestBW) + " GB/s");
     if (bestBW < 5.0) {
         passed = false;
@@ -815,6 +830,7 @@ TestOutput CpuTesting::testCacheBandwidthAndLatency()
     }
     {
         TestOutput _out;
+        _out.metrics = metrics;
         _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
         _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
         for (size_t _i = 0; _i < data.size(); ++_i)
@@ -829,6 +845,7 @@ TestOutput CpuTesting::testCacheBandwidthAndLatency()
 // ---------------------------------------------------------------------------
 TestOutput CpuTesting::testSinglethreadedPerformance()
 {
+    hal::Metrics metrics;
     std::vector<std::string> data;
     bool passed = true;
 
@@ -853,7 +870,9 @@ TestOutput CpuTesting::testSinglethreadedPerformance()
     double intMOPS = ITERS / intSec / 1e6;
     double fpMFLOPS = ITERS / fpSec / 1e6;
 
+    hal::report(metrics, "int_mops", static_cast<double>(intMOPS));
     data.push_back("Integer throughput : " + std::to_string(intMOPS) + " MOPS  (" + std::to_string(intSec) + " s)");
+    hal::report(metrics, "fp_mflops", static_cast<double>(fpMFLOPS));
     data.push_back("FP throughput      : " + std::to_string(fpMFLOPS) + " MFLOPS (" + std::to_string(fpSec) + " s)");
 
     if (intMOPS < 100.0) {
@@ -864,6 +883,7 @@ TestOutput CpuTesting::testSinglethreadedPerformance()
     }
     {
         TestOutput _out;
+        _out.metrics = metrics;
         _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
         _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
         for (size_t _i = 0; _i < data.size(); ++_i)
@@ -878,6 +898,7 @@ TestOutput CpuTesting::testSinglethreadedPerformance()
 // ---------------------------------------------------------------------------
 TestOutput CpuTesting::testMultithreadedPerformance()
 {
+    hal::Metrics metrics;
     std::vector<std::string> data;
     bool passed = true;
 
@@ -906,6 +927,7 @@ TestOutput CpuTesting::testMultithreadedPerformance()
 
     data.push_back("Threads       : " + std::to_string(CPU_CORES));
     data.push_back("Wall time      : " + std::to_string(wallSec) + " s");
+    hal::report(metrics, "fp_mflops", static_cast<double>(aggMFLOPS));
     data.push_back("Aggregate MFLOPS: " + std::to_string(aggMFLOPS));
 
     if (aggMFLOPS < 500.0) {
@@ -916,6 +938,7 @@ TestOutput CpuTesting::testMultithreadedPerformance()
     }
     {
         TestOutput _out;
+        _out.metrics = metrics;
         _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
         _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
         for (size_t _i = 0; _i < data.size(); ++_i)
@@ -930,6 +953,7 @@ TestOutput CpuTesting::testMultithreadedPerformance()
 // ---------------------------------------------------------------------------
 TestOutput CpuTesting::testContextSwitchingPerformance()
 {
+    hal::Metrics metrics;
     std::vector<std::string> data;
     bool passed = true;
 
@@ -938,6 +962,7 @@ TestOutput CpuTesting::testContextSwitchingPerformance()
     if (pipe(pipeAB) != 0 || pipe(pipeBA) != 0)
         {
             TestOutput _out;
+            _out.metrics = metrics;
             _out.status = hal::Status::FAIL;
             _out.severity = hal::Severity::ERROR;
             _out.reason["detail_0"] = "FAIL: Could not create pipes for context switch test.";
@@ -984,6 +1009,7 @@ TestOutput CpuTesting::testContextSwitchingPerformance()
 
     data.push_back("Rounds                          : " + std::to_string(ROUNDS));
     data.push_back("Total time                      : " + std::to_string(totalSec) + " s");
+    hal::report(metrics, "context_switch_us", static_cast<double>(ctxNs / 1000.0));
     data.push_back("Avg context switch latency       : " + std::to_string(ctxNs / 1000.0) + " us");
 
     if (ctxNs > 20'000.0)
@@ -993,6 +1019,7 @@ TestOutput CpuTesting::testContextSwitchingPerformance()
 
     {
         TestOutput _out;
+        _out.metrics = metrics;
         _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
         _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
         for (size_t _i = 0; _i < data.size(); ++_i)
@@ -1007,6 +1034,7 @@ TestOutput CpuTesting::testContextSwitchingPerformance()
 // ---------------------------------------------------------------------------
 TestOutput CpuTesting::testInterruptLatency()
 {
+    hal::Metrics metrics;
     std::vector<std::string> data;
     bool passed = true;
 
@@ -1027,8 +1055,10 @@ TestOutput CpuTesting::testInterruptLatency()
     double minJ = *std::min_element(jitterNs.begin(), jitterNs.end());
 
     data.push_back("Samples    : " + std::to_string(SAMPLES) + "  (target sleep 1 ms)");
+    hal::report(metrics, "jitter_avg_us", static_cast<double>(avgJ / 1000.0));
     data.push_back("Avg jitter : " + std::to_string(avgJ / 1000.0) + " us");
     data.push_back("Min jitter : " + std::to_string(minJ / 1000.0) + " us");
+    hal::report(metrics, "jitter_max_us", static_cast<double>(maxJ / 1000.0));
     data.push_back("Max jitter : " + std::to_string(maxJ / 1000.0) + " us");
 
     // Sample first few lines of /proc/interrupts
@@ -1048,6 +1078,7 @@ TestOutput CpuTesting::testInterruptLatency()
     }
     {
         TestOutput _out;
+        _out.metrics = metrics;
         _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
         _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
         for (size_t _i = 0; _i < data.size(); ++_i)
@@ -1062,6 +1093,7 @@ TestOutput CpuTesting::testInterruptLatency()
 // ---------------------------------------------------------------------------
 TestOutput CpuTesting::testDmaOperations()
 {
+    hal::Metrics metrics;
     std::vector<std::string> data;
     bool passed = true;
 
@@ -1088,6 +1120,7 @@ TestOutput CpuTesting::testDmaOperations()
     if (!integrityOk)
         passed = false;
 
+    hal::report(metrics, "bandwidth_gbps", static_cast<double>(bestBW));
     data.push_back("Best memcpy bandwidth: " + std::to_string(bestBW) + " GB/s");
 
     // Report DMA/RAM regions from /proc/iomem
@@ -1111,6 +1144,7 @@ TestOutput CpuTesting::testDmaOperations()
     }
     {
         TestOutput _out;
+        _out.metrics = metrics;
         _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
         _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
         for (size_t _i = 0; _i < data.size(); ++_i)
