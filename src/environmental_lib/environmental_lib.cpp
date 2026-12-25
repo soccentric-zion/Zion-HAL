@@ -21,19 +21,6 @@
 #include <sys/stat.h>
 #include <vector>
 
-// ---------------------------------------------------------------------------
-static std::string envReadFile(const std::string& path)
-{
-    std::ifstream f(path);
-    if (!f.is_open()) return "";
-    std::ostringstream ss;
-    ss << f.rdbuf();
-    std::string s = ss.str();
-    while (!s.empty() && (s.back() == '\n' || s.back() == '\r' || s.back() == ' '))
-        s.pop_back();
-    return s;
-}
-
 static std::string envRunCmd(const std::string& cmd)
 {
     std::array<char, 512> buf{};
@@ -106,34 +93,7 @@ TestOutput EnvironmentalTesting::testHumidityResistance()
  */
 TestOutput EnvironmentalTesting::testVibrationResistance()
 {
-    std::vector<std::string> data;
-    data.push_back("=== Vibration Resistance Proxy (Zion platform) ===");
-    data.push_back("[INFO] IEC 60068-2-6 testing requires vibration table");
-
-    // PCIe link stability
-    std::string pcieSpeed = envRunCmd(
-        "cat /sys/bus/pci/devices/*/current_link_speed 2>/dev/null | head -5");
-    data.push_back(pcieSpeed.empty() ? "[INFO] No PCIe devices to check"
-                                     : "[PASS] PCIe link speed(s): " + pcieSpeed);
-
-    // eMMC/SD error proxy
-    std::string mmcErr = envRunCmd("dmesg 2>/dev/null | grep -c -i 'mmc.*error\\|mmcblk.*I/O error'");
-    data.push_back(mmcErr == "0" ? "[PASS] No eMMC/SD errors (good connector contact)"
-                                 : "[WARN] eMMC/SD error count: " + mmcErr);
-
-    // USB disconnect events
-    std::string usbDisc = envRunCmd("dmesg 2>/dev/null | grep -c 'USB disconnect'");
-    data.push_back(usbDisc == "0" ? "[PASS] No USB disconnect events"
-                                  : "[WARN] USB disconnects: " + usbDisc);
-
-    {
-        TestOutput _out;
-        _out.status = hal::Status::PASS;
-        _out.severity = hal::Severity::INFO;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("needs a vibration table");
 }
 
 /**
@@ -143,33 +103,7 @@ TestOutput EnvironmentalTesting::testVibrationResistance()
  */
 TestOutput EnvironmentalTesting::testShockResistance()
 {
-    std::vector<std::string> data;
-    data.push_back("=== Shock Resistance Proxy (Zion platform) ===");
-    data.push_back("[INFO] IEC 60068-2-27 testing requires mechanical shock equipment");
-
-    // pstore crash records
-    bool pstoreHasCrash = envPathExists("/sys/fs/pstore") &&
-                          envRunCmd("ls /sys/fs/pstore/ 2>/dev/null | wc -l") != "0";
-    data.push_back(pstoreHasCrash ? "[WARN] pstore has crash records (potential prior shock event)"
-                                  : "[PASS] pstore empty — no crash records");
-
-    // Unexpected reboots
-    std::string rebootCount = envRunCmd("last reboot 2>/dev/null | grep -c '^reboot'");
-    data.push_back("[INFO] Reboot entries in wtmp: " + rebootCount);
-
-    // Kernel OOM events
-    std::string oomCount = envRunCmd("dmesg 2>/dev/null | grep -c 'Out of memory'");
-    data.push_back(oomCount == "0" ? "[PASS] No OOM events in dmesg"
-                                   : "[WARN] OOM events: " + oomCount);
-
-    {
-        TestOutput _out;
-        _out.status = !pstoreHasCrash ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = !pstoreHasCrash ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("needs shock test equipment");
 }
 
 /**
@@ -230,35 +164,7 @@ TestOutput EnvironmentalTesting::testEsdProtection()
  */
 TestOutput EnvironmentalTesting::testSaltSprayResistance()
 {
-    std::vector<std::string> data;
-    data.push_back("=== Salt-Spray Resistance (Zion platform) ===");
-    data.push_back("[INFO] IEC 60068-2-11: salt-spray test requires dedicated chamber");
-    data.push_back("[INFO] Bare Zion platform PCB is NOT rated for salt-spray (no conformal coating)");
-    data.push_back("[INFO] Industrial carrier boards may add protection — check board spec");
-
-    // Check if board is a Zynq module (Zynq module) — slightly better environmental rating
-    std::string model = envReadFile("/proc/device-tree/model");
-    if (!model.empty())
-    {
-        data.push_back("[INFO] Board model: " + model);
-        bool isCM = model.find("Zynq module") != std::string::npos;
-        data.push_back(isCM ? "[INFO] Zynq module variant — check carrier board for IP rating"
-                            : "[INFO] Standard Zion platform — no IP/salt-spray rating");
-    }
-
-    // Corrosion indicators: elevated I2C/SPI errors over time
-    std::string i2cErr = envRunCmd("dmesg 2>/dev/null | grep -c -i 'i2c.*error\\|spi.*error'");
-    data.push_back(i2cErr == "0" ? "[PASS] No I2C/SPI communication errors detected"
-                                 : "[WARN] Bus errors (possible corrosion indicator): " + i2cErr);
-
-    {
-        TestOutput _out;
-        _out.status = hal::Status::PASS;
-        _out.severity = hal::Severity::INFO;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("needs a salt-spray chamber");
 }
 
 /**
