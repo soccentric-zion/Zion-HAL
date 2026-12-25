@@ -826,7 +826,6 @@ TestOutput CpuTesting::testCacheBandwidthAndLatency()
         passed = false;
         data.push_back("FAIL: Bandwidth " + std::to_string(bestBW) + " GB/s below 5 GB/s threshold.");
     } else {
-        data.push_back("Memory bandwidth is acceptable (Zion platform DDR4 theoretical: ~17 GB/s).");
     }
     {
         TestOutput _out;
