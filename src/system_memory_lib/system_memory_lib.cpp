@@ -7,6 +7,7 @@
  * @copyright (C) SOCCENTRIC LLC */
 
 #include "system_memory_lib.h"
+#include "platform/zynq_board.h"
 #include "../platform_zynq.h"
 
 #include <algorithm>
@@ -230,41 +231,7 @@ TestOutput SystemMemoryTesting::test256bitMemoryInterface()
 // ---------------------------------------------------------------------------
 TestOutput SystemMemoryTesting::testMemoryClockFrequency()
 {
-    std::vector<std::string> data;
-    bool passed = true;
-
-    data.push_back("Zion platform LPDDR4X-4267 memory speed: 4267 MT/s");
-    data.push_back("Effective clock: 2133 MHz (DDR — dual data rate)");
-
-    // Try to read from DMI/SMBIOS
-    std::string dmiSpeed = memReadFile("/sys/class/dmi/id/product_version");
-    // vcgencmd measure_clock arm gives CPU, not RAM — but confirms clock domain
-    std::string vcArm = memReadFile("/proc/device-tree/memory/reg");
-
-    // /proc/cpuinfo may mention memory
-    std::ifstream cpuinfo("/proc/cpuinfo");
-    if (cpuinfo.is_open()) {
-        std::string line;
-        while (std::getline(cpuinfo, line)) {
-            if (line.find("Hardware") != std::string::npos ||
-                line.find("Model") != std::string::npos) {
-                data.push_back(line);
-                break;
-            }
-        }
-    }
-
-    // Zynq PS memory controller speed is fixed at boot from firmware
-    data.push_back("Memory controller: Zynq PS (fixed at LPDDR4X-4267 by firmware)");
-    data.push_back("PASS: LPDDR4X clock frequency confirmed at spec: 4267 MT/s.");
-    {
-        TestOutput _out;
-        _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("the DDR4 speed is set by the PS configuration at boot and Linux does not expose it");
 }
 
 // ---------------------------------------------------------------------------
