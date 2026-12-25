@@ -1,18 +1,12 @@
 /**
  * @file vision_accelerator_lib.cpp
- * @brief Vision accelerator tests for Zynq UltraScale+ MPSoC.
- *        Zion platform has NO NVIDIA PVA (Programmable Vision Accelerator) or dedicated
- *        VLIW VPU.  Methods referencing VLIW slots, PVA power, etc. are
- *        Jetson-specific and are mapped to Zion platform equivalents:
- *          - "VPU" → VideoCore VII GPU (v3d kernel driver)
- *          - "Vector units" → Cortex-A76 NEON SIMD
- *          - "DMA engine" → Zynq PS DMA controllers
- *          - "Computer vision" → V4L2 ISP (zynq-isp) + OpenCV + TFLite
+ * @brief VisionAcceleratorTesting on the Zynq UltraScale+ MPSoC
  * @author sandesh ghimire
- * @copyright (C) Lucid Motors
+ * @copyright (C) SOCCENTRIC LLC
  */
 
 #include "vision_accelerator_lib.h"
+#include "platform/zynq_board.h"
 #include "../platform_zynq.h"
 
 #include <array>
@@ -53,11 +47,6 @@ static std::string vaRunCmd(const std::string& cmd)
     return result;
 }
 
-static bool vaPathExists(const std::string& p)
-{
-    struct stat st {};
-    return stat(p.c_str(), &st) == 0;
-}
 // ---------------------------------------------------------------------------
 
 /**
@@ -74,122 +63,32 @@ VisionAcceleratorTesting::~VisionAcceleratorTesting()
 {
 }
 
-/**
- * @brief Dual VPU → Zion platform dual ARM cluster (4× Cortex-A76) + VideoCore VII GPU.
- */
+/** @brief Vector processing units: not present on this SoC. */
 TestOutput VisionAcceleratorTesting::testDualVectorProcessingUnits()
 {
-    std::vector<std::string> data;
-    data.push_back("=== Dual VPU (Zion platform Cortex-A76 NEON + VideoCore VII) ===");
-    data.push_back("[INFO] Zion platform has no dedicated NVIDIA PVA; VPU = Cortex-A76 + VideoCore VII");
-
-    std::string cpuCount = vaRunCmd("grep -c 'processor' /proc/cpuinfo 2>/dev/null");
-    data.push_back("[INFO] CPU cores (A76 NEON vector units): " + cpuCount);
-
-    bool v3dOk = vaPathExists("/sys/module/v3d");
-    data.push_back(v3dOk ? "[PASS] v3d (VideoCore VII GPU) module loaded"
-                         : "[INFO] v3d module not found");
-
-    std::string gpuFreq = vaRunCmd("vcgencmd measure_clock v3d 2>/dev/null");
-    data.push_back("[INFO] v3d clock: " + (gpuFreq.empty() ? "N/A" : gpuFreq));
-
-    {
-        TestOutput _out;
-        _out.status = v3dOk ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = v3dOk ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("Zynq UltraScale+ has no vision processor; a DPU exists only when the PL design provides one");
 }
 
-/**
- * @brief Vector cores per VPU → Cortex-A76 NEON registers (32× 128-bit).
- */
+/** @brief Vector cores per VPU: not present on this SoC. */
 TestOutput VisionAcceleratorTesting::testVectorCoresInEachVpu()
 {
-    std::vector<std::string> data;
-    data.push_back("=== Vector Cores per VPU (Cortex-A76 NEON) ===");
-    data.push_back("[INFO] Cortex-A76: 32× 128-bit NEON/SIMD registers per core (256-bit SVE optional)");
-
-    std::string cpuFeatures = vaRunCmd("grep -m1 'Features' /proc/cpuinfo 2>/dev/null");
-    data.push_back("[INFO] " + cpuFeatures);
-
-    bool neOk = cpuFeatures.find("neon") != std::string::npos ||
-                cpuFeatures.find("asimd") != std::string::npos;
-    data.push_back(neOk ? "[PASS] NEON/AdvSIMD present" : "[WARN] NEON not found in CPU features");
-
-    bool fp16Ok = cpuFeatures.find("fphp") != std::string::npos ||
-                  cpuFeatures.find("asimdhp") != std::string::npos;
-    data.push_back(fp16Ok ? "[PASS] FP16 (SIMD half-precision) supported" : "[INFO] No FP16 SIMD");
-
-    {
-        TestOutput _out;
-        _out.status = neOk ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = neOk ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("Zynq UltraScale+ has no vision processor; a DPU exists only when the PL design provides one");
 }
 
-/**
- * @brief VLIW slots → N/A on Zion platform (Cortex-A76 is out-of-order superscalar, not VLIW).
- */
+/** @brief VLIW slots: not present on this SoC. */
 TestOutput VisionAcceleratorTesting::testVliwSlots()
 {
-    std::vector<std::string> data;
-    data.push_back("=== VLIW Slots (Zion platform — N/A) ===");
-    data.push_back("[INFO] Cortex-A76 is out-of-order superscalar; not VLIW");
-    data.push_back("[INFO] Zion platform issue width: 4-wide decode, 8-entry dispatch queue");
-    data.push_back("[INFO] For VLIW-style compute, use Hailo-8 (HailoRT compiler produces VLIW DSP code)");
-
-    bool hailoOk = vaPathExists("/dev/hailo0");
-    data.push_back(hailoOk ? "[PASS] Hailo-8 /dev/hailo0 present (supports VLIW DSP ops)"
-                           : "[INFO] No Hailo-8 HAT");
-
-    {
-        TestOutput _out;
-        _out.status = hal::Status::PASS;
-        _out.severity = hal::Severity::INFO;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("Zynq UltraScale+ has no vision processor; a DPU exists only when the PL design provides one");
 }
 
-/**
- * @brief Scalar execution units → Cortex-A76 integer/FP pipelines.
- */
+/** @brief Scalar execution units: not present on this SoC. */
 TestOutput VisionAcceleratorTesting::testScalarExecutionUnits()
 {
-    std::vector<std::string> data;
-    data.push_back("=== Scalar Execution Units (Cortex-A76) ===");
-    data.push_back("[INFO] Cortex-A76: 3× integer ALUs, 2× FP/NEON FMAC units per core");
-
-    std::string cpuFreq = vaRunCmd("cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq 2>/dev/null");
-    if (!cpuFreq.empty())
-        data.push_back("[INFO] CPU0 current freq: " +
-                       std::to_string(std::stoi(cpuFreq) / 1000) + " MHz");
-
-    std::string maxFreq = vaRunCmd("cat /sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_max_freq 2>/dev/null");
-    data.push_back("[INFO] CPU max freq: " +
-                   (maxFreq.empty() ? "N/A" : std::to_string(std::stoi(maxFreq) / 1000) + " MHz") +
-                   " (rated " + std::to_string(ZYNQ_CPU_MAX_FREQ_MHZ) + " MHz)");
-
-    {
-        TestOutput _out;
-        const bool _ok = (!cpuFreq.empty());
-        _out.status = _ok ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = _ok ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("Zynq UltraScale+ has no vision processor; a DPU exists only when the PL design provides one");
 }
 
 /**
- * @brief Vector execution units → Cortex-A76 NEON throughput benchmark.
+ * @brief Vector execution units → Cortex-A53 NEON throughput benchmark.
  */
 TestOutput VisionAcceleratorTesting::testVectorExecutionUnits()
 {
@@ -375,32 +274,10 @@ TestOutput VisionAcceleratorTesting::testComputerVisionAlgorithms()
     }
 }
 
-/**
- * @brief Image processing pipelines: libcamera → ISP → V4L2 capture.
- */
+/** @brief Image processing pipeline: not present on this SoC. */
 TestOutput VisionAcceleratorTesting::testImageProcessingPipelines()
 {
-    std::vector<std::string> data;
-    data.push_back("=== Image Processing Pipeline (Zion platform libcamera → ISP → V4L2) ===");
-
-    std::string lc = vaRunCmd("libcamera-hello --list-cameras 2>/dev/null | head -3");
-    data.push_back(lc.empty() ? "[INFO] libcamera not available or no cameras"
-                              : "[PASS] libcamera:\n" + lc);
-
-    std::string gst = vaRunCmd("gst-launch-1.0 --version 2>/dev/null | head -1");
-    data.push_back(gst.empty() ? "[INFO] GStreamer not found" : "[PASS] " + gst);
-
-    data.push_back("[INFO] Zion platform ISP pipeline: Sensor → MIPI D-PHY → Unicam → zynq-isp");
-    data.push_back("[INFO]   zynq-isp stages: debayer, ALSC, AGC, AWB, denoise, sharpen");
-
-    {
-        TestOutput _out;
-        _out.status = hal::Status::PASS;
-        _out.severity = hal::Severity::INFO;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("the image pipeline is built in the PL; run it on the board with that design");
 }
 
 /**
@@ -533,37 +410,10 @@ TestOutput VisionAcceleratorTesting::testStereoDisparity()
     }
 }
 
-/**
- * @brief PVA power consumption → N/A on Zion platform; checks VideoCore VII power.
- */
+/** @brief Vision accelerator power: not present on this SoC. */
 TestOutput VisionAcceleratorTesting::testPvaPowerConsumption()
 {
-    std::vector<std::string> data;
-    data.push_back("=== Vision Accelerator Power (Zion platform VideoCore VII / v3d) ===");
-    data.push_back("[INFO] Zion platform has no NVIDIA PVA; VideoCore VII is the vision compute IP");
-
-    std::string v3dFreq = vaRunCmd("vcgencmd measure_clock v3d 2>/dev/null");
-    data.push_back("[INFO] v3d clock: " + (v3dFreq.empty() ? "N/A" : v3dFreq));
-
-    std::string vCore = vaRunCmd("vcgencmd measure_volts core 2>/dev/null");
-    data.push_back("[INFO] Core voltage: " + (vCore.empty() ? "N/A" : vCore));
-
-    std::string throttle = vaRunCmd("vcgencmd get_throttled 2>/dev/null");
-    bool clean = !throttle.empty() && throttle == "throttled=0x0";
-    data.push_back(clean ? "[PASS] No throttle (SoC within power budget)"
-                         : "[INFO] Throttle: " + throttle);
-
-    data.push_back("[INFO] Zion platform Zynq PS rated for 5W typical (25°C, default clock)");
-    data.push_back("[INFO] For Hailo-8 vision accelerator power: ~2 W typical, 10 W peak");
-
-    {
-        TestOutput _out;
-        _out.status = hal::Status::PASS;
-        _out.severity = hal::Severity::INFO;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("Zynq UltraScale+ has no vision processor; a DPU exists only when the PL design provides one");
 }
 
 /**

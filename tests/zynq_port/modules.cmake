@@ -29,3 +29,5 @@ add_zynq_check(storage storage_lib storage_lib storage_lib.h StorageTesting
     )
 add_zynq_check(reliability reliability_lib reliability_lib reliability_lib.h ReliabilityTesting
     testBurninTesting)
+add_zynq_check(vision_accelerator vision_accelerator_lib vision_accelerator_lib vision_accelerator_lib.h VisionAcceleratorTesting
+    testDualVectorProcessingUnits testVectorCoresInEachVpu testVliwSlots testScalarExecutionUnits testImageProcessingPipelines testPvaPowerConsumption)
