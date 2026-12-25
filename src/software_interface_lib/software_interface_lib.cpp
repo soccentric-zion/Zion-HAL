@@ -360,14 +360,8 @@ TestOutput SoftwareInterfaceTesting::testCudnnLibrary()
     if (!ortLib.empty())
         data.push_back("[PASS] libonnxruntime found: " + ortLib);
 
-    {
-        TestOutput _out;
-        _out.status = hal::Status::PASS;
-        _out.severity = hal::Severity::INFO;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::measured(!tflite.empty() || !ort.empty() || !ortLib.empty(), "no inference runtime is installed",
+                                 data);
 }
 
 /**
@@ -425,14 +419,8 @@ TestOutput SoftwareInterfaceTesting::testMultimediaApi()
     data.push_back(gstTest == "1" ? "[PASS] GStreamer fakesrc→fakesink pipeline OK"
                                   : "[INFO] GStreamer test skipped (not installed)");
 
-    {
-        TestOutput _out;
-        _out.status = hal::Status::PASS;
-        _out.severity = hal::Severity::INFO;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::measured(!v4l2Out.empty() || !alsaCards.empty(), "no camera or sound card",
+                                 data);
 }
 
 /**
