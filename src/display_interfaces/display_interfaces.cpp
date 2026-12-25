@@ -19,30 +19,6 @@
 #include <vector>
 
 // ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-static std::string dispReadFile(const std::string& path)
-{
-    std::ifstream f(path);
-    if (!f.is_open()) return "";
-    std::string s;
-    std::getline(f, s);
-    return s;
-}
-
-static std::string dispRunCmd(const char* cmd)
-{
-    char buf[8192] = {};
-    FILE* pipe = popen(cmd, "r");
-    if (!pipe) return "";
-    size_t n = fread(buf, 1, sizeof(buf) - 1, pipe);
-    pclose(pipe);
-    buf[n] = '\0';
-    while (n > 0 && (buf[n-1] == '\n' || buf[n-1] == '\r')) buf[--n] = '\0';
-    return std::string(buf);
-}
-
-// ---------------------------------------------------------------------------
 // Constructor / Destructor
 // ---------------------------------------------------------------------------
 DisplayInterfaces::DisplayInterfaces()
@@ -60,30 +36,19 @@ DisplayInterfaces::~DisplayInterfaces()
 TestOutput DisplayInterfaces::testDisplayPortOutput()
 {
     std::vector<std::string> data;
-    bool passed = true;
+    data.push_back("DisplayPort output (DRM connectors)");
 
-    data.push_back("DisplayPort output check (Zion platform)");
-    data.push_back("NOTE: Zion platform does NOT have native DisplayPort — 2x micro-HDMI only.");
-    data.push_back("DisplayPort-over-USB-C is NOT available on Zion platform (no USB-C DP Alt Mode).");
-    data.push_back("USB-C port on Zion platform is power-input only (USB-C PD).");
-
-    // Check for any DP adapter via USB
-    std::string dpUsb = dispRunCmd("lsusb 2>/dev/null | grep -i 'displayport\\|dp adapter'");
-    if (!dpUsb.empty()) {
-        data.push_back("USB DisplayPort adapter: " + dpUsb);
-    } else {
-        data.push_back("No USB DisplayPort adapter detected.");
+    int connected = 0;
+    const std::string drm = hal::zynq::sysRoot() + "/class/drm";
+    for (const auto& name : hal::zynq::listDir(drm)) {
+        if (name.find("-DP") == std::string::npos)
+            continue;
+        const std::string status = hal::zynq::readLine(drm + "/" + name + "/status");
+        data.push_back(name + ": " + status);
+        if (status == "connected")
+            ++connected;
     }
-
-    data.push_back("PASS: DisplayPort check complete (native DP not supported on Zion platform).");
-    {
-        TestOutput _out;
-        _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::measured(connected >= 1, "no display is connected to a DisplayPort connector", data);
 }
 
 // ---------------------------------------------------------------------------
@@ -93,38 +58,19 @@ TestOutput DisplayInterfaces::testDisplayPortOutput()
 TestOutput DisplayInterfaces::testHdmiOutput()
 {
     std::vector<std::string> data;
-    bool passed = true;
+    data.push_back("HDMI output (DRM connectors)");
 
-    data.push_back("Zion platform micro-HDMI output check (HDMI0 and HDMI1)");
-
-    // Check DRM connectors
-    std::string drm = dispRunCmd("ls /sys/class/drm/ 2>/dev/null");
-    if (!drm.empty()) data.push_back("DRM devices: " + drm);
-
-    // Check HDMI0 and HDMI1 status
-    static const char* const hdmiPorts[] = {"HDMI-A-1", "HDMI-A-2"};
-    for (const char* hdmi : hdmiPorts) {
-        std::string base = "/sys/class/drm/card1-" + std::string(hdmi);
-        if (access(base.c_str(), F_OK) != 0)
-            base = "/sys/class/drm/card0-" + std::string(hdmi);
-
-        std::string status = dispReadFile(base + "/status");
-        std::string edid   = dispReadFile(base + "/edid");
-        data.push_back(std::string(hdmi) + ": " + (status.empty() ? "not found" : status));
-        if (status == "connected") {
-            data.push_back("  EDID available: " + std::string(edid.empty() ? "no" : "yes"));
-        }
+    int connected = 0;
+    const std::string drm = hal::zynq::sysRoot() + "/class/drm";
+    for (const auto& name : hal::zynq::listDir(drm)) {
+        if (name.find("-HDMI") == std::string::npos)
+            continue;
+        const std::string status = hal::zynq::readLine(drm + "/" + name + "/status");
+        data.push_back(name + ": " + status);
+        if (status == "connected")
+            ++connected;
     }
-
-    data.push_back("PASS: HDMI output check complete.");
-    {
-        TestOutput _out;
-        _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::measured(connected >= 1, "no display is connected to an HDMI connector", data);
 }
 
 // ---------------------------------------------------------------------------
@@ -133,32 +79,19 @@ TestOutput DisplayInterfaces::testHdmiOutput()
 TestOutput DisplayInterfaces::testMultiDisplaySupport()
 {
     std::vector<std::string> data;
-    bool passed = true;
+    data.push_back("Displays connected at once (DRM connectors)");
 
-    data.push_back("Multi-display support check (Zion platform: 2x micro-HDMI, up to dual 4K@60Hz)");
-
-    // Check DRM card
-    std::string crtcs = dispRunCmd("cat /sys/class/drm/card*/crtc_count 2>/dev/null");
-    data.push_back("DRM CRTC count: " + (crtcs.empty() ? "not available" : crtcs));
-
-    // Enumerate all connectors
-    std::string connectors = dispRunCmd("ls /sys/class/drm/ 2>/dev/null | grep -v render");
-    if (!connectors.empty()) data.push_back("DRM connectors: " + connectors.substr(0, 400));
-
-    // Count connected displays
-    std::string connected = dispRunCmd("for f in /sys/class/drm/*/status; do echo \"$f: $(cat $f)\"; done 2>/dev/null");
-    if (!connected.empty()) data.push_back("Display status: " + connected.substr(0, 400));
-
-    data.push_back("Zion platform supports simultaneous dual 4K@60Hz on HDMI0 + HDMI1.");
-    data.push_back("PASS: Multi-display check complete.");
-    {
-        TestOutput _out;
-        _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
+    int connected = 0;
+    const std::string drm = hal::zynq::sysRoot() + "/class/drm";
+    for (const auto& name : hal::zynq::listDir(drm)) {
+        if (name.find("-") == std::string::npos)
+            continue;
+        const std::string status = hal::zynq::readLine(drm + "/" + name + "/status");
+        data.push_back(name + ": " + status);
+        if (status == "connected")
+            ++connected;
     }
+    return hal::zynq::measured(connected >= 2, "fewer than two displays are connected", data);
 }
 
 // ---------------------------------------------------------------------------
@@ -198,31 +131,7 @@ TestOutput DisplayInterfaces::testHdrSupport()
 // ---------------------------------------------------------------------------
 TestOutput DisplayInterfaces::testDisplayHotPlugDetection()
 {
-    std::vector<std::string> data;
-    bool passed = true;
-
-    data.push_back("Display hot-plug detection (HPD) check — Zion platform micro-HDMI");
-
-    // Check HPD via DRM connector status
-    std::string hpdStatus = dispRunCmd("for f in /sys/class/drm/card*-HDMI*/status; do "
-                                        "echo \"$(basename $(dirname $f)): $(cat $f)\"; done 2>/dev/null");
-    if (!hpdStatus.empty()) data.push_back("HPD status: " + hpdStatus);
-    else data.push_back("HPD: check /sys/class/drm/card*-HDMI*/status when display connected.");
-
-    // Check HPD GPIO (PL fabric GPIO on Zion platform)
-    std::string hpdDmesg = dispRunCmd("dmesg 2>/dev/null | grep -i 'hdmi\\|hotplug\\|hpd' | tail -5");
-    if (!hpdDmesg.empty()) data.push_back("dmesg HPD events: " + hpdDmesg.substr(0, 300));
-
-    data.push_back("Zion platform HPD: Hardware interrupt via PL fabric GPIO attached to micro-HDMI connector.");
-    data.push_back("PASS: Hot-plug detection check complete.");
-    {
-        TestOutput _out;
-        _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("hot-plug needs a cable plugged and unplugged during the test");
 }
 
 /**
