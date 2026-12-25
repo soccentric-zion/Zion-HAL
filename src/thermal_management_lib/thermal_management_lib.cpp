@@ -1,13 +1,14 @@
 /**
  * @file thermal_management_lib.cpp
  * @brief Implementation file for ThermalManagementTesting class — Zynq UltraScale+ MPSoC
- *        Zynq PS has two thermal zones (cpu-thermal and PL fabric south-bridge).
+ *        Temperatures come from the AMS system monitor.
  *        Throttle onset: 80°C; soft shutdown: 85°C.
  * @author sandesh ghimire
  * @copyright (C) SOCCENTRIC LLC */
 
 #include "thermal_management_lib.h"
 #include "../platform_zynq.h"
+#include "platform/zynq_board.h"
 
 #include <algorithm>
 #include <chrono>
@@ -80,16 +81,9 @@ static std::vector<std::pair<std::string, double>> readAllThermalZones()
 /** Read Zynq PS SoC temperature (zone0 on Zion platform). Returns °C or -1. */
 static double readSocTempC()
 {
-    long long v = thrmReadInt("/sys/class/thermal/thermal_zone0/temp");
-    if (v > 0) return v / 1000.0;
-    // Try vcgencmd fallback
-    std::string vc = thrmRunCmd("vcgencmd measure_temp 2>/dev/null");
-    if (!vc.empty()) {
-        // format: "temp=47.2'C"
-        double t = -1.0;
-        if (sscanf(vc.c_str(), "temp=%lf", &t) == 1) return t;
-    }
-    return -1.0;
+    // The AMS sysmon measures the die; -1 when it is not there.
+    const double tempC = hal::zynq::dieTemperatureC();
+    return std::isnan(tempC) ? -1.0 : tempC;
 }
 
 /** CPU workload for thermal stress test. */
@@ -118,82 +112,31 @@ ThermalManagementTesting::~ThermalManagementTesting()
 // ---------------------------------------------------------------------------
 TestOutput ThermalManagementTesting::testSocJunctionTemperature()
 {
-    std::vector<std::string> data;
-    bool passed = true;
+    const double tempC = readSocTempC();
+    if (tempC < 0)
+        return hal::zynq::skipped("no AMS sysmon temperature channel found; read it on the board");
 
-    data.push_back("Zynq PS SoC junction temperature (Zion platform)");
-    data.push_back("Thermal zones: zone0=cpu-thermal, zone1=plio-thermal");
-
-    double tempC = readSocTempC();
-    if (tempC < 0) {
-        data.push_back("FAIL: Cannot read SoC temperature.");
-        {
-            TestOutput _out;
-            _out.status = hal::Status::FAIL;
-            _out.severity = hal::Severity::ERROR;
-            for (size_t _i = 0; _i < data.size(); ++_i)
-                _out.reason["detail_" + std::to_string(_i)] = data[_i];
-            return _out;
-        }
-    }
-
-    data.push_back("SoC temperature: " + std::to_string(tempC) + " °C");
-    data.push_back("Throttle onset:  " + std::to_string(THROTTLE_C)  + " °C");
-    data.push_back("Shutdown temp:   " + std::to_string(SHUTDOWN_C)  + " °C");
-
-    if (tempC >= SHUTDOWN_C) {
-        passed = false;
-        data.push_back("FAIL: SoC at or above shutdown temperature!");
-    } else if (tempC >= THROTTLE_C) {
-        passed = false;
-        data.push_back("WARNING: SoC at or above throttle threshold.");
-    } else {
-        data.push_back("PASS: SoC junction temperature within safe operating range.");
-    }
-
-    {
-        TestOutput _out;
-        _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    std::vector<std::string> data = {
+        "SoC die temperature (AMS sysmon): " + std::to_string(tempC) + " °C",
+        "Throttle onset:  " + std::to_string(THROTTLE_C) + " °C",
+        "Shutdown temp:   " + std::to_string(SHUTDOWN_C) + " °C"};
+    return hal::zynq::verdict(tempC < THROTTLE_C, data);
 }
 
 // ---------------------------------------------------------------------------
 // 2. testGpuTemperature
-//    On Zion platform, GPU (VideoCore VII) shares the Zynq PS die — same thermal zone.
+//    The GPU (Mali-400) shares the Zynq UltraScale+ die.
 // ---------------------------------------------------------------------------
 TestOutput ThermalManagementTesting::testGpuTemperature()
 {
-    std::vector<std::string> data;
-    bool passed = true;
+    // The Mali-400 has no sensor of its own: it shares the die with the CPUs.
+    const double tempC = readSocTempC();
+    if (tempC < 0)
+        return hal::zynq::skipped("no AMS sysmon temperature channel found; read it on the board");
 
-    data.push_back("VideoCore VII GPU temperature (shared Zynq PS die with CPU)");
-
-    double socC = readSocTempC();
-    data.push_back("Zynq PS die temperature (GPU/CPU shared): " + std::to_string(socC) + " °C");
-
-    // vcgencmd gives GPU temperature on Pi
-    std::string gpuTemp = thrmRunCmd("vcgencmd measure_temp 2>/dev/null");
-    if (!gpuTemp.empty()) data.push_back("vcgencmd GPU temp: " + gpuTemp);
-
-    if (socC >= THROTTLE_C) {
-        passed = false;
-        data.push_back("WARNING: GPU/SoC temperature at throttle threshold.");
-    } else {
-        data.push_back("PASS: GPU temperature within limits.");
-    }
-
-    {
-        TestOutput _out;
-        _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::verdict(tempC < THROTTLE_C,
+        {"Die temperature, shared by GPU and CPU (AMS sysmon): " + std::to_string(tempC) + " °C",
+         "Throttle onset: " + std::to_string(THROTTLE_C) + " °C"});
 }
 
 // ---------------------------------------------------------------------------
@@ -201,44 +144,15 @@ TestOutput ThermalManagementTesting::testGpuTemperature()
 // ---------------------------------------------------------------------------
 TestOutput ThermalManagementTesting::testCpuTemperature()
 {
+    const double tempC = readSocTempC();
+    if (tempC < 0)
+        return hal::zynq::skipped("no AMS sysmon temperature channel found; read it on the board");
+
     std::vector<std::string> data;
-    bool passed = true;
-
-    data.push_back("Cortex-A76 CPU temperature (Zynq PS zone0)");
-
-    long long zone0 = thrmReadInt("/sys/class/thermal/thermal_zone0/temp");
-    if (zone0 > 0) {
-        double c = zone0 / 1000.0;
-        data.push_back("thermal_zone0 (cpu-thermal): " + std::to_string(c) + " °C");
-        if (c >= SHUTDOWN_C) {
-            passed = false;
-            data.push_back("FAIL: CPU near thermal shutdown!");
-        } else if (c >= THROTTLE_C) {
-            passed = false;
-            data.push_back("WARNING: CPU at throttle threshold.");
-        }
-    }
-
-    // Per-core via hwmon? (not standard on Zion platform — no per-core sensor)
-    data.push_back("Per-core temperature sensors: not available on Zynq PS.");
-    data.push_back("CPU max freq (scaling): check cpufreq/scaling_max_freq per core.");
-
-    for (int i = 0; i < ZYNQ_CPU_CORES; ++i) {
-        std::string maxFreq = thrmReadFile("/sys/devices/system/cpu/cpu" +
-                              std::to_string(i) + "/cpufreq/scaling_max_freq");
-        if (!maxFreq.empty())
-            data.push_back("  Core " + std::to_string(i) + " max_freq: " + maxFreq + " kHz");
-    }
-
-    if (passed) data.push_back("PASS: CPU temperature within safe range.");
-    {
-        TestOutput _out;
-        _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    for (const auto& reading : hal::zynq::readSysmon().temperatures)
+        data.push_back("AMS " + reading.name + ": " + std::to_string(reading.value) + " °C");
+    data.push_back("Cortex-A53 cores have no per-core temperature sensor.");
+    return hal::zynq::verdict(tempC < THROTTLE_C, data);
 }
 
 // ---------------------------------------------------------------------------
@@ -377,49 +291,20 @@ TestOutput ThermalManagementTesting::testAllThermalZones()
 TestOutput ThermalManagementTesting::testThermalThrottlingThresholds()
 {
     std::vector<std::string> data;
-    bool passed = true;
-
-    data.push_back("Thermal throttle configuration check (Zion platform)");
-    data.push_back("Zynq PS throttle onset: " + std::to_string(THROTTLE_C) + " °C");
-    data.push_back("Zynq PS soft shutdown:  " + std::to_string(SHUTDOWN_C) + " °C");
-
-    // Read trip points for zone0
     for (int t = 0; t < 10; ++t) {
-        std::string base = "/sys/class/thermal/thermal_zone0/trip_point_" + std::to_string(t);
-        std::string type = thrmReadFile(base + "_type");
-        if (type.empty()) break;
-        long long temp = thrmReadInt(base + "_temp");
+        const std::string base = "/sys/class/thermal/thermal_zone0/trip_point_" + std::to_string(t);
+        const std::string type = thrmReadFile(base + "_type");
+        if (type.empty())
+            break;
         data.push_back("Trip " + std::to_string(t) + " [" + type + "]: " +
-                       std::to_string(temp / 1000.0) + " °C");
+                       std::to_string(thrmReadInt(base + "_temp") / 1000.0) + " °C");
     }
+    const double tempC = readSocTempC();
+    if (data.empty() || tempC < 0)
+        return hal::zynq::skipped("needs thermal trip points and the AMS sysmon from the board's kernel");
 
-    // Check vcgencmd throttled status
-    std::string throttled = thrmRunCmd("vcgencmd get_throttled 2>/dev/null");
-    if (!throttled.empty()) {
-        data.push_back("vcgencmd throttled: " + throttled);
-        // 0x0 = no throttling
-        if (throttled.find("0x0") == std::string::npos)
-            data.push_back("WARNING: Throttling or under-voltage event detected.");
-        else
-            data.push_back("No active throttling.");
-    }
-
-    double curC = readSocTempC();
-    if (curC >= THROTTLE_C) {
-        passed = false;
-        data.push_back("FAIL: Currently throttling (T=" + std::to_string(curC) + " °C).");
-    } else {
-        data.push_back("PASS: Throttle thresholds confirmed, no active throttling.");
-    }
-
-    {
-        TestOutput _out;
-        _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    data.push_back("Die temperature: " + std::to_string(tempC) + " °C");
+    return hal::zynq::verdict(tempC < THROTTLE_C, data);
 }
 
 // ---------------------------------------------------------------------------
