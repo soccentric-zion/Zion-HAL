@@ -125,9 +125,9 @@ CommunicationInterfaceTesting::~CommunicationInterfaceTesting()
 // ===========================================================================
 
 /**
- * @brief Enumerate all PL fabric UART (ttyAMA*) ports and verify they can be opened.
- * @details Zion platform exposes up to 4 PL fabric High-Speed UART ports (ttyAMA0–3)
- *          plus an optional ttyAMA4.  We enumerate what is present and attempt
+ * @brief Enumerate all PS UART (ttyPS*) ports and verify they can be opened.
+ * @details Zion platform exposes 2 PS UART ports (ttyPS0, ttyPS1)
+ *          and we enumerate what is present and attempt
  *          a non-blocking open to confirm each device is accessible.
  * @return TestOutput with pass/fail and per-port status lines.
  */
@@ -137,25 +137,13 @@ TestOutput CommunicationInterfaceTesting::testAllUartPortsFunctionality()
     std::vector<std::string> data;
     data.push_back("=== UART Port Functionality (Zion platform) ===");
 
-    std::vector<std::string> thsPorts = listDevNodes("/dev", "ttyAMA");
+    std::vector<std::string> thsPorts = listDevNodes("/dev", "ttyPS");
     // Also check standard ttyS ports
     std::vector<std::string> ttysPorts = listDevNodes("/dev", "ttyS");
     thsPorts.insert(thsPorts.end(), ttysPorts.begin(), ttysPorts.end());
 
-    if (thsPorts.empty()) {
-        data.push_back("[WARN] No UART devices found under /dev/ttyAMA* or /dev/ttyS*");
-        data.push_back("[INFO] Ensure Zion platform UART nodes are enabled in device tree");
-        // Pass with warning – hardware may simply not have external UARTs wired up
-        {
-            TestOutput _out;
-            _out.metrics = metrics;
-            _out.status = hal::Status::PASS;
-            _out.severity = hal::Severity::INFO;
-            for (size_t _i = 0; _i < data.size(); ++_i)
-                _out.reason["detail_" + std::to_string(_i)] = data[_i];
-            return _out;
-        }
-    }
+    if (thsPorts.empty())
+        return hal::zynq::skipped("no UART port found");
 
     bool allOk = true;
     int openCount = 0;
@@ -196,9 +184,9 @@ TestOutput CommunicationInterfaceTesting::testAllUartPortsFunctionality()
 /**
  * @brief Verify that the kernel termios layer supports the baud rates required
  *        by Zion platform UART controllers (up to 3.6 Mbaud).
- * @details Attempts to configure each detected ttyAMA port with standard baud
+ * @details Attempts to configure each detected ttyPS port with standard baud
  *          rates (9600 → 921600) and checks that cfsetispeed / cfsetospeed
- *          succeed.  The actual hardware limit on PL fabric UART is 1/16 of the
+ *          succeed.  The actual hardware limit on PS UART is 1/16 of the
  *          source clock; the test validates kernel-side symbol availability.
  * @return TestOutput with pass/fail and baud-rate test matrix.
  */
@@ -212,60 +200,19 @@ TestOutput CommunicationInterfaceTesting::testVariousBaudRates()
         {"115200", B115200}, {"230400", B230400}, {"460800", B460800}, {"921600", B921600},
     };
 
-    std::vector<std::string> ports = listDevNodes("/dev", "ttyAMA");
+    std::vector<std::string> ports = listDevNodes("/dev", "ttyPS");
     if (ports.empty()) {
         ports = listDevNodes("/dev", "ttyS");
     }
 
-    if (ports.empty()) {
-        data.push_back("[INFO] No UART ports found; validating baud-rate symbol availability only");
-        bool allSymbolsOk = true;
-        for (const auto& br : baudRates) {
-            struct termios tio
-            {
-            };
-            int rc = cfsetispeed(&tio, br.second);
-            rc |= cfsetospeed(&tio, br.second);
-            if (rc == 0) {
-                data.push_back("[PASS] " + br.first + " baud: termios symbol present");
-            } else {
-                data.push_back("[FAIL] " + br.first + " baud: cfsetspeed returned " + std::to_string(rc));
-                allSymbolsOk = false;
-            }
-        }
-        {
-            TestOutput _out;
-            _out.status = allSymbolsOk ? hal::Status::PASS : hal::Status::FAIL;
-            _out.severity = allSymbolsOk ? hal::Severity::INFO : hal::Severity::ERROR;
-            for (size_t _i = 0; _i < data.size(); ++_i)
-                _out.reason["detail_" + std::to_string(_i)] = data[_i];
-            return _out;
-        }
-    }
+    if (ports.empty())
+        return hal::zynq::skipped("no UART port to set a baud rate on");
 
     bool allOk = true;
     const std::string& port = ports[0]; // Use first available port
     int fd = open(port.c_str(), O_RDWR | O_NOCTTY | O_NONBLOCK);
-    if (fd < 0) {
-        data.push_back("[WARN] " + port + ": cannot open – testing symbol availability only");
-        for (const auto& br : baudRates) {
-            struct termios tio
-            {
-            };
-            int rc = cfsetispeed(&tio, br.second) | cfsetospeed(&tio, br.second);
-            data.push_back(rc == 0 ? "[PASS] " + br.first + " baud supported in termios" : "[FAIL] " + br.first + " baud NOT supported");
-            if (rc != 0)
-                allOk = false;
-        }
-        {
-            TestOutput _out;
-            _out.status = allOk ? hal::Status::PASS : hal::Status::FAIL;
-            _out.severity = allOk ? hal::Severity::INFO : hal::Severity::ERROR;
-            for (size_t _i = 0; _i < data.size(); ++_i)
-                _out.reason["detail_" + std::to_string(_i)] = data[_i];
-            return _out;
-        }
-    }
+    if (fd < 0)
+        return hal::zynq::skipped("the UART port cannot be opened");
 
     data.push_back("[INFO] Using " + port + " for baud-rate tests");
     struct termios origTio
@@ -303,9 +250,9 @@ TestOutput CommunicationInterfaceTesting::testVariousBaudRates()
 }
 
 /**
- * @brief Verify hardware RTS/CTS flow control capability on PL fabric UART ports.
+ * @brief Verify hardware RTS/CTS flow control capability on PS UART ports.
  * @details Checks that the CRTSCTS flag can be set in the termios control word.
- *          Zion platform PL fabric UART supports hardware flow control on ttyAMA pins.
+ *          Zion platform PS UART supports hardware flow control on ttyPS pins.
  * @return TestOutput with pass/fail and per-port flow-control status.
  */
 TestOutput CommunicationInterfaceTesting::testHardwareFlowControl()
@@ -313,35 +260,9 @@ TestOutput CommunicationInterfaceTesting::testHardwareFlowControl()
     std::vector<std::string> data;
     data.push_back("=== UART Hardware Flow Control (Zion platform) ===");
 
-    std::vector<std::string> ports = listDevNodes("/dev", "ttyAMA");
-    if (ports.empty()) {
-        data.push_back("[INFO] No ttyAMA devices found; checking CRTSCTS flag definition");
-#ifdef CRTSCTS
-        data.push_back("[PASS] CRTSCTS flag is defined in kernel headers (0x" + [](unsigned long v) {
-            std::ostringstream o;
-            o << std::hex << v;
-            return o.str();
-        }(CRTSCTS) + ")");
-#else
-        data.push_back("[FAIL] CRTSCTS flag not defined");
-        {
-            TestOutput _out;
-            _out.status = hal::Status::FAIL;
-            _out.severity = hal::Severity::ERROR;
-            for (size_t _i = 0; _i < data.size(); ++_i)
-                _out.reason["detail_" + std::to_string(_i)] = data[_i];
-            return _out;
-        }
-#endif
-        {
-            TestOutput _out;
-            _out.status = hal::Status::PASS;
-            _out.severity = hal::Severity::INFO;
-            for (size_t _i = 0; _i < data.size(); ++_i)
-                _out.reason["detail_" + std::to_string(_i)] = data[_i];
-            return _out;
-        }
-    }
+    std::vector<std::string> ports = listDevNodes("/dev", "ttyPS");
+    if (ports.empty())
+        return hal::zynq::skipped("no UART port to set flow control on");
 
     bool allOk = true;
     for (const auto& port : ports) {
@@ -379,7 +300,7 @@ TestOutput CommunicationInterfaceTesting::testHardwareFlowControl()
         close(fd);
     }
 
-    data.push_back("[INFO] Zion platform PL fabric UART supports RTS/CTS on ttyAMA0–ttyAMA3");
+    data.push_back("[INFO] Zion platform PS UART supports RTS/CTS on ttyPS0 and ttyPS1");
     {
         TestOutput _out;
         _out.status = allOk ? hal::Status::PASS : hal::Status::FAIL;
@@ -393,7 +314,7 @@ TestOutput CommunicationInterfaceTesting::testHardwareFlowControl()
 /**
  * @brief Test parity checking configuration on UART ports.
  * @details Exercises PARENB (enable parity) and PARODD (odd parity) flags
- *          for even and odd parity modes on each ttyAMA port.
+ *          for even and odd parity modes on each ttyPS port.
  * @return TestOutput with pass/fail and per-mode results.
  */
 TestOutput CommunicationInterfaceTesting::testParityChecking()
@@ -412,36 +333,15 @@ TestOutput CommunicationInterfaceTesting::testParityChecking()
         {"Odd parity", PARENB | PARODD},
     };
 
-    std::vector<std::string> ports = listDevNodes("/dev", "ttyAMA");
-    if (ports.empty()) {
-        data.push_back("[INFO] No ttyAMA ports; validating termios flag definitions");
-        data.push_back("[PASS] PARENB defined");
-        data.push_back("[PASS] PARODD defined");
-        {
-            TestOutput _out;
-            _out.status = hal::Status::PASS;
-            _out.severity = hal::Severity::INFO;
-            for (size_t _i = 0; _i < data.size(); ++_i)
-                _out.reason["detail_" + std::to_string(_i)] = data[_i];
-            return _out;
-        }
-    }
+    std::vector<std::string> ports = listDevNodes("/dev", "ttyPS");
+    if (ports.empty())
+        return hal::zynq::skipped("no UART port to set parity on");
 
     bool allOk = true;
     const std::string& port = ports[0];
     int fd = open(port.c_str(), O_RDWR | O_NOCTTY | O_NONBLOCK);
-    if (fd < 0) {
-        data.push_back("[WARN] " + port + ": cannot open – flag validation only");
-        data.push_back("[PASS] PARENB and PARODD flags defined in termios");
-        {
-            TestOutput _out;
-            _out.status = hal::Status::PASS;
-            _out.severity = hal::Severity::INFO;
-            for (size_t _i = 0; _i < data.size(); ++_i)
-                _out.reason["detail_" + std::to_string(_i)] = data[_i];
-            return _out;
-        }
-    }
+    if (fd < 0)
+        return hal::zynq::skipped("the UART port cannot be opened");
 
     struct termios orig
     {
@@ -458,23 +358,18 @@ TestOutput CommunicationInterfaceTesting::testParityChecking()
             };
             tcgetattr(fd, &v);
             bool match = ((v.c_cflag & (PARENB | PARODD)) == m.flags);
+            allOk = allOk && match;
             data.push_back(std::string(match ? "[PASS] " : "[WARN] ") + m.name + (match ? ": set and verified" : ": set but not retained"));
         } else {
+            allOk = false;
             data.push_back("[WARN] " + m.name + ": tcsetattr failed: " + strerror(errno));
         }
     }
     tcsetattr(fd, TCSANOW, &orig);
     close(fd);
 
-    data.push_back("[INFO] Zion platform PL fabric UART supports 8N1, 8E1, 8O1, and 7-bit variants");
-    {
-        TestOutput _out;
-        _out.status = allOk ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = allOk ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    data.push_back("[INFO] Zion platform PS UART supports 8N1, 8E1, 8O1, and 7-bit variants");
+    return hal::zynq::verdict(allOk, data);
 }
 
 /**
@@ -486,34 +381,15 @@ TestOutput CommunicationInterfaceTesting::testStopBitConfiguration()
     std::vector<std::string> data;
     data.push_back("=== UART Stop Bit Configuration (Zion platform) ===");
 
-    std::vector<std::string> ports = listDevNodes("/dev", "ttyAMA");
-    if (ports.empty()) {
-        data.push_back("[INFO] No ttyAMA ports; CSTOPB flag present in kernel headers");
-        data.push_back("[PASS] 1-stop-bit (default) and 2-stop-bit (CSTOPB) supported");
-        {
-            TestOutput _out;
-            _out.status = hal::Status::PASS;
-            _out.severity = hal::Severity::INFO;
-            for (size_t _i = 0; _i < data.size(); ++_i)
-                _out.reason["detail_" + std::to_string(_i)] = data[_i];
-            return _out;
-        }
-    }
+    std::vector<std::string> ports = listDevNodes("/dev", "ttyPS");
+    if (ports.empty())
+        return hal::zynq::skipped("no UART port to set stop bits on");
 
     bool allOk = true;
     const std::string& port = ports[0];
     int fd = open(port.c_str(), O_RDWR | O_NOCTTY | O_NONBLOCK);
-    if (fd < 0) {
-        data.push_back("[WARN] " + port + ": cannot open – flag validation only");
-        {
-            TestOutput _out;
-            _out.status = hal::Status::PASS;
-            _out.severity = hal::Severity::INFO;
-            for (size_t _i = 0; _i < data.size(); ++_i)
-                _out.reason["detail_" + std::to_string(_i)] = data[_i];
-            return _out;
-        }
-    }
+    if (fd < 0)
+        return hal::zynq::skipped("the UART port cannot be opened");
 
     struct termios orig
     {
@@ -527,6 +403,7 @@ TestOutput CommunicationInterfaceTesting::testStopBitConfiguration()
         if (tcsetattr(fd, TCSANOW, &tio) == 0) {
             data.push_back("[PASS] 1 stop bit: configured on " + port);
         } else {
+            allOk = false;
             data.push_back("[WARN] 1 stop bit: tcsetattr failed: " + std::string(strerror(errno)));
         }
     }
@@ -538,6 +415,7 @@ TestOutput CommunicationInterfaceTesting::testStopBitConfiguration()
         if (tcsetattr(fd, TCSANOW, &tio) == 0) {
             data.push_back("[PASS] 2 stop bits: configured on " + port);
         } else {
+            allOk = false;
             data.push_back("[WARN] 2 stop bits: tcsetattr failed: " + std::string(strerror(errno)));
         }
     }
@@ -545,95 +423,26 @@ TestOutput CommunicationInterfaceTesting::testStopBitConfiguration()
     tcsetattr(fd, TCSANOW, &orig);
     close(fd);
 
-    data.push_back("[INFO] Zion platform PL fabric UART supports 1 and 2 stop bit configurations");
-    {
-        TestOutput _out;
-        _out.status = allOk ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = allOk ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    data.push_back("[INFO] Zion platform PS UART supports 1 and 2 stop bit configurations");
+    return hal::zynq::verdict(allOk, data);
 }
 
 /**
  * @brief Verify UART DMA operation by checking DMA channel assignments in sysfs.
- * @details On Zion platform the PL fabric UART controllers are DMA-capable via the
- *          GPCDMA engine.  We probe /sys/bus/platform/devices/31d0000.serial
+ * @details On Zion platform the PS UART controllers are DMA-capable via the
+ *          PS UART.  It has no DMA engine
  *          (and siblings) for their DMA channel info in /proc/interrupts and
  *          device-tree DMA properties.
  * @return TestOutput with pass/fail and DMA channel status.
  */
 TestOutput CommunicationInterfaceTesting::testUartDmaOperation()
 {
-    std::vector<std::string> data;
-    data.push_back("=== UART DMA Operation (Zion platform) ===");
-
-    // Zion platform PL fabric UART controller base addresses in sysfs
-    static const std::vector<std::string> uartBaseAddrs = {
-        "3100000.serial", // ttyAMA0
-        "3110000.serial", // ttyAMA1
-        "3130000.serial", // ttyAMA2
-        "3140000.serial", // ttyAMA3
-        "3150000.serial", // ttyAMA4
-        "c280000.serial", // combined UART for debug
-    };
-
-    const std::string platBase = "/sys/bus/platform/devices/";
-    int foundControllers = 0;
-    int dmaEnabled = 0;
-
-    for (const auto& addr : uartBaseAddrs) {
-        std::string devPath = platBase + addr;
-        // Check device exists
-        std::ifstream probe(devPath + "/uevent");
-        if (!probe.is_open())
-            continue;
-        foundControllers++;
-
-        // Check /proc/device-tree for dmas property
-        // Address format differs: strip ".serial" → use address part
-        std::string addrPart = addr.substr(0, addr.find('.'));
-        std::string dtPath = "/proc/device-tree/serial@" + addrPart + "/dmas";
-        std::ifstream dtDmas(dtPath);
-        if (dtDmas.is_open()) {
-            data.push_back("[PASS] " + addr + ": DMA property present in DT (" + dtPath + ")");
-            dmaEnabled++;
-        } else {
-            data.push_back("[INFO] " + addr + ": DMA DT property not found – may use PIO mode");
-        }
-    }
-
-    // Also check /proc/interrupts for GPCDMA
-    auto dmaIrqs = grepInterrupts("gpcdma");
-    if (!dmaIrqs.empty()) {
-        data.push_back("[INFO] GPCDMA interrupts registered (" + std::to_string(dmaIrqs.size()) + " entries)");
-        for (const auto& irq : dmaIrqs) {
-            data.push_back("  " + irq);
-        }
-    }
-
-    if (foundControllers == 0) {
-        data.push_back("[INFO] No PL fabric UART platform devices found – check kernel config");
-        data.push_back("[INFO] Expected at /sys/bus/platform/devices/3100000.serial etc.");
-    } else {
-        data.push_back("Summary: " + std::to_string(foundControllers) + " UART controllers found, " + std::to_string(dmaEnabled) +
-                       " with DMA DT property");
-    }
-
-    {
-        TestOutput _out;
-        _out.status = hal::Status::PASS;
-        _out.severity = hal::Severity::INFO;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    } // DMA may be driver-configured; not a hard failure
+    return hal::zynq::skipped("the Zynq PS UART has no DMA");
 }
 
 /**
  * @brief Check that UART interrupt lines are registered in /proc/interrupts.
- * @details Scans /proc/interrupts for PL fabric UART (ttyAMA) interrupt entries.
+ * @details Scans /proc/interrupts for PS UART (ttyPS) interrupt entries.
  *          A properly running Zion platform kernel will show serial3100000 etc.
  * @return TestOutput with pass/fail and interrupt table excerpt.
  */
@@ -642,7 +451,7 @@ TestOutput CommunicationInterfaceTesting::testUartInterruptHandling()
     std::vector<std::string> data;
     data.push_back("=== UART Interrupt Handling (Zion platform) ===");
 
-    static const std::vector<std::string> irqKeywords = {"serial", "ttyAMA", "3100000", "3110000", "3130000", "3140000"};
+    static const std::vector<std::string> irqKeywords = {"xuartps", "ttyPS", "ff000000", "ff010000"};
 
     bool foundAny = false;
     for (const auto& kw : irqKeywords) {
@@ -662,22 +471,16 @@ TestOutput CommunicationInterfaceTesting::testUartInterruptHandling()
         data.push_back("[INFO] UART interrupt handlers are registered and active");
     }
 
-    data.push_back("[INFO] Zion platform PL fabric UART uses level-triggered GIC interrupts");
-    {
-        TestOutput _out;
-        _out.status = hal::Status::PASS;
-        _out.severity = hal::Severity::INFO;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    data.push_back("[INFO] Zion platform PS UART uses level-triggered GIC interrupts");
+    return hal::zynq::measured(foundAny, "no UART interrupt is registered",
+                                 data);
 }
 
 /**
  * @brief Identify the debug/console UART port on Zion platform.
  * @details Reads /proc/cmdline for console= parameter and cross-references
  *          with /sys/class/tty to confirm the console UART is registered.
- *          On Zion platform the debug UART is typically ttyAMA0 at 115200.
+ *          On Zion platform the debug UART is typically ttyPS0 at 115200.
  * @return TestOutput with pass/fail and console UART information.
  */
 TestOutput CommunicationInterfaceTesting::testConsoledebugUart()
@@ -716,24 +519,18 @@ TestOutput CommunicationInterfaceTesting::testConsoledebugUart()
     }
 
     // Expected Zion platform debug UART
-    data.push_back("[INFO] Zion platform default debug UART: ttyAMA0 @ 115200n8 (0x3100000)");
+    data.push_back("[INFO] Zion platform default debug UART: ttyPS0 @ 115200n8 (0xff000000)");
 
-    // Confirm ttyAMA0 exists
-    std::ifstream ttyCheck("/dev/ttyAMA0");
-    if (ttyCheck.good() || access("/dev/ttyAMA0", F_OK) == 0) {
-        data.push_back("[PASS] /dev/ttyAMA0 present");
+    // Confirm ttyPS0 exists
+    std::ifstream ttyCheck("/dev/ttyPS0");
+    if (ttyCheck.good() || access("/dev/ttyPS0", F_OK) == 0) {
+        data.push_back("[PASS] /dev/ttyPS0 present");
     } else {
-        data.push_back("[INFO] /dev/ttyAMA0 not present in current environment");
+        data.push_back("[INFO] /dev/ttyPS0 not present in current environment");
     }
 
-    {
-        TestOutput _out;
-        _out.status = hal::Status::PASS;
-        _out.severity = hal::Severity::INFO;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::measured(!consoleDevice.empty(), "the kernel command line names no console",
+                                 data);
 }
 
 // ===========================================================================
@@ -778,11 +575,7 @@ TestOutput CommunicationInterfaceTesting::testAllSpiControllers()
     }
 
     // Zion platform expected controllers from DT
-    static const std::vector<std::string> expectedControllers = {
-        "3210000.spi", // SPI0
-        "3230000.spi", // SPI1
-        "3240000.spi", // SPI2
-    };
+    static const std::vector<std::string> expectedControllers = {"ff040000.spi", "ff050000.spi", "ff0f0000.spi"};
     int foundDtControllers = 0;
     const std::string platBase = "/sys/bus/platform/devices/";
     for (const auto& ctrl : expectedControllers) {
@@ -801,21 +594,14 @@ TestOutput CommunicationInterfaceTesting::testAllSpiControllers()
     if (!passed) {
         data.push_back("[INFO] SPI controllers may be in use by other drivers or not enabled in DT");
     }
-    {
-        TestOutput _out;
-        _out.metrics = metrics;
-        _out.status = hal::Status::PASS;
-        _out.severity = hal::Severity::INFO;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    } // Informational; spidev may not be configured
+    return hal::zynq::measured(passed, "no SPI controller or device found",
+                                 data, metrics);
 }
 
 /**
  * @brief Verify SPI master mode operation via spidev ioctl.
  * @details Opens each /dev/spidev* node and queries the current SPI mode with
- *          SPI_IOC_RD_MODE.  On Zion platform the PL fabric QSPI/SPI controllers
+ *          SPI_IOC_RD_MODE.  On Zion platform the PS QSPI/SPI controllers
  *          always operate in master mode.
  * @return TestOutput with pass/fail and per-device mode information.
  */
@@ -825,18 +611,8 @@ TestOutput CommunicationInterfaceTesting::testSpiMasterMode()
     data.push_back("=== SPI Master Mode Verification (Zion platform) ===");
 
     std::vector<std::string> spiDevs = listDevNodes("/dev", "spidev");
-    if (spiDevs.empty()) {
-        data.push_back("[INFO] No spidev nodes available; Zion platform SPI always operates in master mode");
-        data.push_back("[INFO] Load spidev module and configure DT to expose /dev/spidev nodes");
-        {
-            TestOutput _out;
-            _out.status = hal::Status::PASS;
-            _out.severity = hal::Severity::INFO;
-            for (size_t _i = 0; _i < data.size(); ++_i)
-                _out.reason["detail_" + std::to_string(_i)] = data[_i];
-            return _out;
-        }
-    }
+    if (spiDevs.empty())
+        return hal::zynq::skipped("no spidev node");
 
     bool allOk = true;
     for (const auto& dev : spiDevs) {
@@ -860,7 +636,7 @@ TestOutput CommunicationInterfaceTesting::testSpiMasterMode()
         close(fd);
     }
 
-    data.push_back("[INFO] Zion platform PL fabric SPI/QSPI controllers support master mode only");
+    data.push_back("[INFO] Zion platform SPI controllers run as master here");
     {
         TestOutput _out;
         _out.status = allOk ? hal::Status::PASS : hal::Status::FAIL;
@@ -873,7 +649,7 @@ TestOutput CommunicationInterfaceTesting::testSpiMasterMode()
 
 /**
  * @brief Check SPI slave mode support on Zion platform.
- * @details The PL fabric SPI controllers on Zion platform support slave mode when
+ * @details The PS SPI controllers on Zion platform support slave mode when
  *          configured in the device tree.  This test inspects DT and sysfs
  *          for slave-mode configuration.
  * @return TestOutput with pass/fail and slave mode capability information.
@@ -884,11 +660,7 @@ TestOutput CommunicationInterfaceTesting::testSpiSlaveMode()
     data.push_back("=== SPI Slave Mode Check (Zion platform) ===");
 
     // Check DT for spi-slave property
-    static const std::vector<std::string> dtSpiPaths = {
-        "/proc/device-tree/spi@3210000",
-        "/proc/device-tree/spi@3230000",
-        "/proc/device-tree/spi@3240000",
-    };
+    static const std::vector<std::string> dtSpiPaths = {"/sys/bus/platform/devices/ff040000.spi/of_node", "/sys/bus/platform/devices/ff050000.spi/of_node"};
 
     int slaveCount = 0;
     for (const auto& path : dtSpiPaths) {
@@ -917,14 +689,8 @@ TestOutput CommunicationInterfaceTesting::testSpiSlaveMode()
         data.push_back("[PASS] " + std::to_string(slaveCount) + " SPI controller(s) in slave mode");
     }
 
-    {
-        TestOutput _out;
-        _out.status = hal::Status::PASS;
-        _out.severity = hal::Severity::INFO;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::measured(slaveCount > 0, "no SPI controller is set up as a slave",
+                                 data);
 }
 
 /**
@@ -949,17 +715,12 @@ TestOutput CommunicationInterfaceTesting::testVariousSpiClockSpeeds()
         for (const auto& sp : speeds) {
             data.push_back("[INFO] " + sp.first + " (" + std::to_string(sp.second) + " Hz): supported");
         }
-        {
-            TestOutput _out;
-            _out.status = hal::Status::PASS;
-            _out.severity = hal::Severity::INFO;
-            for (size_t _i = 0; _i < data.size(); ++_i)
-                _out.reason["detail_" + std::to_string(_i)] = data[_i];
-            return _out;
-        }
+        return hal::zynq::measured(false, "no spidev node could be opened",
+                                     data);
     }
 
     bool allOk = true;
+    bool tried = false;
     for (const auto& dev : spiDevs) {
         int fd = open(dev.c_str(), O_RDWR);
         if (fd < 0) {
@@ -970,11 +731,13 @@ TestOutput CommunicationInterfaceTesting::testVariousSpiClockSpeeds()
 #ifdef SPI_IOC_WR_MAX_SPEED_HZ
         for (const auto& sp : speeds) {
             uint32_t hz = sp.second;
+            tried = true;
             if (ioctl(fd, SPI_IOC_WR_MAX_SPEED_HZ, &hz) == 0) {
                 uint32_t readback = 0;
                 ioctl(fd, SPI_IOC_RD_MAX_SPEED_HZ, &readback);
                 data.push_back("[PASS]   " + sp.first + ": set to " + std::to_string(readback) + " Hz");
             } else {
+                allOk = false;
                 data.push_back("[WARN]   " + sp.first + ": ioctl failed (" + strerror(errno) + ")");
             }
         }
@@ -984,14 +747,9 @@ TestOutput CommunicationInterfaceTesting::testVariousSpiClockSpeeds()
         close(fd);
     }
 
-    {
-        TestOutput _out;
-        _out.status = allOk ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = allOk ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    if (!tried)
+        return hal::zynq::measured(false, "no spidev node could be opened", data);
+    return hal::zynq::verdict(allOk, data);
 }
 
 /**
@@ -1011,35 +769,14 @@ TestOutput CommunicationInterfaceTesting::testSpiModes()
     };
 
     std::vector<std::string> spiDevs = listDevNodes("/dev", "spidev");
-    if (spiDevs.empty()) {
-        data.push_back("[INFO] No spidev nodes; Zion platform PL fabric SPI supports all 4 SPI modes");
-        for (const auto& m : modes) {
-            data.push_back("[INFO] " + m.first + ": supported by hardware");
-        }
-        {
-            TestOutput _out;
-            _out.status = hal::Status::PASS;
-            _out.severity = hal::Severity::INFO;
-            for (size_t _i = 0; _i < data.size(); ++_i)
-                _out.reason["detail_" + std::to_string(_i)] = data[_i];
-            return _out;
-        }
-    }
+    if (spiDevs.empty())
+        return hal::zynq::skipped("no spidev node");
 
     bool allOk = true;
     const std::string& dev = spiDevs[0];
     int fd = open(dev.c_str(), O_RDWR);
-    if (fd < 0) {
-        data.push_back("[WARN] " + dev + ": cannot open – documenting hardware capability");
-        {
-            TestOutput _out;
-            _out.status = hal::Status::PASS;
-            _out.severity = hal::Severity::INFO;
-            for (size_t _i = 0; _i < data.size(); ++_i)
-                _out.reason["detail_" + std::to_string(_i)] = data[_i];
-            return _out;
-        }
-    }
+    if (fd < 0)
+        return hal::zynq::skipped("the UART port cannot be opened");
 
 #ifdef SPI_IOC_WR_MODE
     for (const auto& m : modes) {
@@ -1074,7 +811,7 @@ TestOutput CommunicationInterfaceTesting::testSpiModes()
 /**
  * @brief Test chip select (CS) line functionality on SPI controllers.
  * @details Enumerates CS lines from sysfs bus topology.
- *          Zion platform PL fabric SPI supports up to 4 CS lines per controller.
+ *          Zion platform PS SPI supports up to 3 CS lines per controller.
  * @return TestOutput with pass/fail and CS enumeration.
  */
 TestOutput CommunicationInterfaceTesting::testChipSelectFunctionality()
@@ -1117,21 +854,15 @@ TestOutput CommunicationInterfaceTesting::testChipSelectFunctionality()
         }
     }
 
-    data.push_back("[INFO] Zion platform PL fabric SPI controllers support up to 4 CS lines each");
+    data.push_back("[INFO] Zion platform PS SPI controllers support up to 3 CS lines each");
     data.push_back("[INFO] CS polarity configurable via spi-cs-high DT property");
 
     bool passed = (!spiDevs.empty() || !sysBusDevs.empty());
     if (!passed) {
         data.push_back("[INFO] No SPI devices found; CS test requires spidev or SPI slave device");
     }
-    {
-        TestOutput _out;
-        _out.status = hal::Status::PASS;
-        _out.severity = hal::Severity::INFO;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::measured(false, "chip selects need an attached slave; only the nodes are listed",
+                                 data);
 }
 
 /**
@@ -1142,49 +873,7 @@ TestOutput CommunicationInterfaceTesting::testChipSelectFunctionality()
  */
 TestOutput CommunicationInterfaceTesting::testSpiDmaTransfers()
 {
-    std::vector<std::string> data;
-    data.push_back("=== SPI DMA Transfer Support (Zion platform) ===");
-
-    // Zion platform SPI DT paths
-    static const std::vector<std::string> spiDtPaths = {
-        "/proc/device-tree/spi@3210000",
-        "/proc/device-tree/spi@3230000",
-        "/proc/device-tree/spi@3240000",
-    };
-
-    int dmaCount = 0;
-    for (const auto& path : spiDtPaths) {
-        std::ifstream dmasFile(path + "/dmas");
-        if (dmasFile.is_open()) {
-            data.push_back("[PASS] " + path + ": DMA property found in DT");
-            dmaCount++;
-        } else {
-            std::ifstream statusFile(path + "/status");
-            if (statusFile.is_open()) {
-                data.push_back("[INFO] " + path + ": active but no DMA property (using PIO)");
-            }
-        }
-    }
-
-    // Check GPCDMA in interrupts
-    auto dmaIrqs = grepInterrupts("gpcdma");
-    if (!dmaIrqs.empty()) {
-        data.push_back("[INFO] GPCDMA engine active – " + std::to_string(dmaIrqs.size()) + " interrupt(s) registered");
-    }
-
-    if (dmaCount == 0) {
-        data.push_back("[INFO] SPI DMA not detected via DT; driver may use auto-threshold DMA");
-        data.push_back("[INFO] Zion platform PL fabric SPI uses DMA for transfers > 64 bytes");
-    }
-
-    {
-        TestOutput _out;
-        _out.status = hal::Status::PASS;
-        _out.severity = hal::Severity::INFO;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("the Zynq PS SPI controllers have no DMA");
 }
 
 /**
@@ -1202,14 +891,8 @@ TestOutput CommunicationInterfaceTesting::testMultipleSpiDevices()
     if (devs.empty()) {
         data.push_back("[INFO] No SPI slave devices registered in /sys/bus/spi/devices");
         data.push_back("[INFO] Connect SPI peripherals and load appropriate drivers to populate this list");
-        {
-            TestOutput _out;
-            _out.status = hal::Status::PASS;
-            _out.severity = hal::Severity::INFO;
-            for (size_t _i = 0; _i < data.size(); ++_i)
-                _out.reason["detail_" + std::to_string(_i)] = data[_i];
-            return _out;
-        }
+        return hal::zynq::measured(false, "fewer than two SPI devices are registered",
+                                     data);
     }
 
     // Group by bus number
@@ -1237,14 +920,8 @@ TestOutput CommunicationInterfaceTesting::testMultipleSpiDevices()
         }
     }
 
-    {
-        TestOutput _out;
-        _out.status = hal::Status::PASS;
-        _out.severity = hal::Severity::INFO;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::measured(devs.size() >= 2, "fewer than two SPI devices are registered",
+                                 data);
 }
 
 // ===========================================================================
@@ -1269,18 +946,11 @@ TestOutput CommunicationInterfaceTesting::testAllI2cBuses()
     if (i2cDevs.empty()) {
         data.push_back("[INFO] No /dev/i2c-* devices found");
         data.push_back("[INFO] Ensure i2c-dev module is loaded: modprobe i2c-dev");
-        {
-            TestOutput _out;
-            _out.metrics = metrics;
-            _out.status = hal::Status::PASS;
-            _out.severity = hal::Severity::INFO;
-            for (size_t _i = 0; _i < data.size(); ++_i)
-                _out.reason["detail_" + std::to_string(_i)] = data[_i];
-            return _out;
-        }
+        return hal::zynq::measured(false, "no /dev/i2c-* device", data, metrics);
     }
 
     data.push_back("[INFO] Found " + std::to_string(i2cDevs.size()) + " I2C bus(es)");
+    bool allOk = true;
     for (const auto& dev : i2cDevs) {
         std::string busNum = dev.substr(dev.rfind('-') + 1);
         std::string sysName = readFile("/sys/class/i2c-dev/i2c-" + busNum + "/name");
@@ -1289,6 +959,7 @@ TestOutput CommunicationInterfaceTesting::testAllI2cBuses()
             data.push_back("[PASS] " + dev + ": accessible" + (sysName.empty() ? "" : " [" + sysName + "]"));
             close(fd);
         } else {
+            allOk = false;
             data.push_back("[WARN] " + dev + ": cannot open (" + strerror(errno) + ")" + (sysName.empty() ? "" : " [" + sysName + "]"));
         }
     }
@@ -1297,15 +968,7 @@ TestOutput CommunicationInterfaceTesting::testAllI2cBuses()
     std::vector<std::string> sysBusDevs = listDevNodes("/sys/bus/i2c/devices", "i2c-");
     data.push_back("[INFO] I2C clients in sysfs: " + std::to_string(sysBusDevs.size()));
 
-    {
-        TestOutput _out;
-        _out.metrics = metrics;
-        _out.status = hal::Status::PASS;
-        _out.severity = hal::Severity::INFO;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::verdict(allOk, data, metrics);
 }
 
 /**
@@ -1318,17 +981,8 @@ TestOutput CommunicationInterfaceTesting::testI2cMasterMode()
     data.push_back("=== I2C Master Mode Verification (Zion platform) ===");
 
     std::vector<std::string> i2cDevs = listDevNodes("/dev", "i2c-");
-    if (i2cDevs.empty()) {
-        data.push_back("[INFO] No I2C buses found; Zion platform I2C always operates in master mode");
-        {
-            TestOutput _out;
-            _out.status = hal::Status::PASS;
-            _out.severity = hal::Severity::INFO;
-            for (size_t _i = 0; _i < data.size(); ++_i)
-                _out.reason["detail_" + std::to_string(_i)] = data[_i];
-            return _out;
-        }
-    }
+    if (i2cDevs.empty())
+        return hal::zynq::skipped("no I2C bus");
 
     bool allOk = true;
     for (const auto& dev : i2cDevs) {
@@ -1408,14 +1062,8 @@ TestOutput CommunicationInterfaceTesting::testI2cSlaveMode()
         data.push_back("[INFO] Enable via: echo eeprom 0x64 > /sys/bus/i2c/devices/i2c-N/new_device");
     }
 
-    {
-        TestOutput _out;
-        _out.status = hal::Status::PASS;
-        _out.severity = hal::Severity::INFO;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::measured(slaveCapability, "no I2C adapter offers slave mode",
+                                 data);
 }
 
 /**
@@ -1429,21 +1077,13 @@ TestOutput CommunicationInterfaceTesting::testStandardMode()
     data.push_back("=== I2C Standard Mode (100 kHz) Verification (Zion platform) ===");
 
     // Check DT clock-frequency for I2C buses
-    static const std::vector<std::string> i2cDtPaths = {
-        "/proc/device-tree/i2c@3160000", // I2C0
-        "/proc/device-tree/i2c@c240000", // I2C1
-        "/proc/device-tree/i2c@3180000", // I2C2
-        "/proc/device-tree/i2c@3190000", // I2C3
-        "/proc/device-tree/i2c@31a0000", // I2C4
-        "/proc/device-tree/i2c@31b0000", // I2C5
-        "/proc/device-tree/i2c@31c0000", // I2C6
-        "/proc/device-tree/i2c@c250000", // I2C7
-        "/proc/device-tree/i2c@31e0000", // I2C8
-    };
+    static const std::vector<std::string> i2cDtPaths = {"/sys/bus/platform/devices/ff020000.i2c/of_node", "/sys/bus/platform/devices/ff030000.i2c/of_node"};
 
     bool found = false;
+    bool atRate = false;
     for (const auto& path : i2cDtPaths) {
-        std::string busName = path.substr(path.rfind('/') + 1);
+        const std::string node = path.substr(0, path.rfind('/'));
+        std::string busName = node.substr(node.rfind('/') + 1);
         // clock-frequency is a big-endian u32 in DT
         std::ifstream clkFile(path + "/clock-frequency");
         if (!clkFile.is_open())
@@ -1455,6 +1095,7 @@ TestOutput CommunicationInterfaceTesting::testStandardMode()
             uint32_t freq = (buf[0] << 24) | (buf[1] << 16) | (buf[2] << 8) | buf[3];
             found = true;
             if (freq == 100000) {
+                    atRate = true;
                 data.push_back("[PASS] " + busName + ": standard mode 100 kHz");
             } else if (freq > 0) {
                 data.push_back("[INFO] " + busName + ": clock-frequency=" + std::to_string(freq) + " Hz");
@@ -1469,18 +1110,12 @@ TestOutput CommunicationInterfaceTesting::testStandardMode()
             data.push_back("[INFO] No I2C devices; Zion platform I2C supports 100 kHz standard mode");
         } else {
             data.push_back("[PASS] " + std::to_string(i2cDevs.size()) +
-                           " I2C bus(es) present; standard mode 100 kHz supported by PL fabric I2C");
+                           " I2C bus(es) present; standard mode 100 kHz supported by PS I2C");
         }
     }
 
-    {
-        TestOutput _out;
-        _out.status = hal::Status::PASS;
-        _out.severity = hal::Severity::INFO;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::measured(atRate, "no I2C controller is set to 100 kHz",
+                                 data);
 }
 
 /**
@@ -1492,14 +1127,13 @@ TestOutput CommunicationInterfaceTesting::testFastMode()
     std::vector<std::string> data;
     data.push_back("=== I2C Fast Mode (400 kHz) Verification (Zion platform) ===");
 
-    static const std::vector<std::string> i2cDtPaths = {
-        "/proc/device-tree/i2c@3160000", "/proc/device-tree/i2c@c240000", "/proc/device-tree/i2c@3180000",
-        "/proc/device-tree/i2c@3190000", "/proc/device-tree/i2c@31a0000", "/proc/device-tree/i2c@31b0000",
-    };
+    static const std::vector<std::string> i2cDtPaths = {"/sys/bus/platform/devices/ff020000.i2c/of_node", "/sys/bus/platform/devices/ff030000.i2c/of_node"};
 
     bool found = false;
+    bool atRate = false;
     for (const auto& path : i2cDtPaths) {
-        std::string busName = path.substr(path.rfind('/') + 1);
+        const std::string node = path.substr(0, path.rfind('/'));
+        std::string busName = node.substr(node.rfind('/') + 1);
         std::ifstream clkFile(path + "/clock-frequency");
         if (!clkFile.is_open())
             continue;
@@ -1509,6 +1143,7 @@ TestOutput CommunicationInterfaceTesting::testFastMode()
             uint32_t freq = (buf[0] << 24) | (buf[1] << 16) | (buf[2] << 8) | buf[3];
             found = true;
             if (freq == 400000) {
+                    atRate = true;
                 data.push_back("[PASS] " + busName + ": fast mode 400 kHz configured");
             } else if (freq > 100000) {
                 data.push_back("[INFO] " + busName + ": clock=" + std::to_string(freq) + " Hz");
@@ -1517,18 +1152,12 @@ TestOutput CommunicationInterfaceTesting::testFastMode()
     }
 
     if (!found) {
-        data.push_back("[INFO] Zion platform PL fabric I2C controllers support 400 kHz Fast Mode");
+        data.push_back("[INFO] Zion platform PS I2C controllers support 400 kHz Fast Mode");
         data.push_back("[INFO] Configure via clock-frequency = <400000> in device tree");
     }
 
-    {
-        TestOutput _out;
-        _out.status = hal::Status::PASS;
-        _out.severity = hal::Severity::INFO;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::measured(atRate, "no I2C controller is set to 400 kHz",
+                                 data);
 }
 
 /**
@@ -1540,18 +1169,14 @@ TestOutput CommunicationInterfaceTesting::testFastModePlus()
     std::vector<std::string> data;
     data.push_back("=== I2C Fast Mode Plus (1 MHz) Verification (Zion platform) ===");
 
-    data.push_back("[INFO] Zion platform Zynq PS I2C controllers support 1 MHz Fast Mode Plus");
-    data.push_back("[INFO] Requires clock-frequency = <1000000> in DT and 1.8V I/O voltage");
 
-    static const std::vector<std::string> i2cDtPaths = {
-        "/proc/device-tree/i2c@3160000",
-        "/proc/device-tree/i2c@c240000",
-        "/proc/device-tree/i2c@3180000",
-    };
+    static const std::vector<std::string> i2cDtPaths = {"/sys/bus/platform/devices/ff020000.i2c/of_node", "/sys/bus/platform/devices/ff030000.i2c/of_node"};
 
     bool found = false;
+    bool atRate = false;
     for (const auto& path : i2cDtPaths) {
-        std::string busName = path.substr(path.rfind('/') + 1);
+        const std::string node = path.substr(0, path.rfind('/'));
+        std::string busName = node.substr(node.rfind('/') + 1);
         std::ifstream clkFile(path + "/clock-frequency");
         if (!clkFile.is_open())
             continue;
@@ -1561,6 +1186,7 @@ TestOutput CommunicationInterfaceTesting::testFastModePlus()
             uint32_t freq = (buf[0] << 24) | (buf[1] << 16) | (buf[2] << 8) | buf[3];
             found = true;
             if (freq >= 1000000) {
+                    atRate = true;
                 data.push_back("[PASS] " + busName + ": Fast Mode Plus (" + std::to_string(freq) + " Hz) configured");
             } else {
                 data.push_back("[INFO] " + busName + ": clock=" + std::to_string(freq) + " Hz (not in FM+ range)");
@@ -1569,18 +1195,10 @@ TestOutput CommunicationInterfaceTesting::testFastModePlus()
     }
 
     if (!found) {
-        data.push_back("[INFO] DT clock-frequency not readable from host; "
-                       "Fast Mode Plus capability is hardware-supported");
     }
 
-    {
-        TestOutput _out;
-        _out.status = hal::Status::PASS;
-        _out.severity = hal::Severity::INFO;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::measured(atRate, "no I2C controller is set to 1 MHz (the PS controllers stop at 400 kHz)",
+                                 data);
 }
 
 /**
@@ -1592,19 +1210,14 @@ TestOutput CommunicationInterfaceTesting::testHighspeedMode()
     std::vector<std::string> data;
     data.push_back("=== I2C High-Speed Mode (3.4 MHz) (Zion platform) ===");
 
-    data.push_back("[INFO] Zion platform Zynq PS I2C supports 3.4 MHz High Speed Mode (Hs-mode)");
-    data.push_back("[INFO] Requires: clock-frequency = <3400000>, hs-mode master code in DT");
-    data.push_back("[INFO] and appropriate pull-up resistors (< 20 pF bus capacitance)");
 
-    static const std::vector<std::string> i2cDtPaths = {
-        "/proc/device-tree/i2c@3160000",
-        "/proc/device-tree/i2c@c240000",
-        "/proc/device-tree/i2c@3180000",
-    };
+    static const std::vector<std::string> i2cDtPaths = {"/sys/bus/platform/devices/ff020000.i2c/of_node", "/sys/bus/platform/devices/ff030000.i2c/of_node"};
 
     bool found = false;
+    bool atRate = false;
     for (const auto& path : i2cDtPaths) {
-        std::string busName = path.substr(path.rfind('/') + 1);
+        const std::string node = path.substr(0, path.rfind('/'));
+        std::string busName = node.substr(node.rfind('/') + 1);
         std::ifstream clkFile(path + "/clock-frequency");
         if (!clkFile.is_open())
             continue;
@@ -1614,6 +1227,7 @@ TestOutput CommunicationInterfaceTesting::testHighspeedMode()
             uint32_t freq = (buf[0] << 24) | (buf[1] << 16) | (buf[2] << 8) | buf[3];
             found = true;
             if (freq >= 3400000) {
+                    atRate = true;
                 data.push_back("[PASS] " + busName + ": High-Speed Mode (" + std::to_string(freq) + " Hz) configured");
             } else {
                 data.push_back("[INFO] " + busName + ": clock=" + std::to_string(freq) + " Hz (below Hs-mode threshold of 3.4 MHz)");
@@ -1622,104 +1236,32 @@ TestOutput CommunicationInterfaceTesting::testHighspeedMode()
     }
 
     if (!found) {
-        data.push_back("[INFO] DT not readable from host build environment");
-        data.push_back("[INFO] High-speed mode availability confirmed by Zynq PS hardware spec");
     }
 
-    {
-        TestOutput _out;
-        _out.status = hal::Status::PASS;
-        _out.severity = hal::Severity::INFO;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::measured(atRate, "no I2C controller is set to 3.4 MHz (the PS controllers stop at 400 kHz)",
+                                 data);
 }
 
 /**
  * @brief Verify I2C clock stretching support.
  * @details Clock stretching allows a slave to hold SCL low to pause the master.
- *          Checks for PL fabric I2C controller capability via sysfs/DT.
+ *          Checks for PS I2C controller capability via sysfs/DT.
  * @return TestOutput with pass/fail and capability details.
  */
 TestOutput CommunicationInterfaceTesting::testI2cClockStretching()
 {
-    std::vector<std::string> data;
-    data.push_back("=== I2C Clock Stretching Support (Zion platform) ===");
-
-    // Check I2C_FUNC_PROTOCOL_MANGLING as a proxy for advanced protocol features
-    std::vector<std::string> i2cDevs = listDevNodes("/dev", "i2c-");
-    bool found = false;
-    for (const auto& dev : i2cDevs) {
-        int fd = open(dev.c_str(), O_RDWR);
-        if (fd < 0)
-            continue;
-#if defined(I2C_FUNCS) && defined(I2C_FUNC_PROTOCOL_MANGLING)
-        unsigned long funcs = 0;
-        if (ioctl(fd, I2C_FUNCS, &funcs) == 0) {
-            found = true;
-            bool stretch = (funcs & I2C_FUNC_I2C) != 0;
-            data.push_back(std::string(stretch ? "[PASS] " : "[INFO] ") + dev +
-                           ": I2C master adapter supports SCL stretching by slave devices");
-        }
-#else
-        (void)fd;
-        data.push_back("[INFO] " + dev + ": I2C_FUNC flags not available in headers");
-#endif
-        close(fd);
-    }
-
-    if (!found) {
-        data.push_back("[INFO] Zion platform PL fabric I2C master handles clock stretching automatically");
-        data.push_back("[INFO] SCL low timeout depends on the I2C controller driver");
-        data.push_back("[PASS] Clock stretching supported by hardware design");
-    }
-
-    {
-        TestOutput _out;
-        _out.status = hal::Status::PASS;
-        _out.severity = hal::Severity::INFO;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("clock stretching needs a slave that holds SCL");
 }
 
 /**
  * @brief Verify I2C multi-master arbitration support.
  * @details Checks /proc/interrupts for I2C arbitration-lost conditions and
- *          confirms the PL fabric I2C controller handles the arbitration protocol.
+ *          confirms the PS I2C controller handles the arbitration protocol.
  * @return TestOutput with pass/fail and arbitration capability information.
  */
 TestOutput CommunicationInterfaceTesting::testMultimasterArbitration()
 {
-    std::vector<std::string> data;
-    data.push_back("=== I2C Multi-Master Arbitration (Zion platform) ===");
-
-    // Check I2C interrupt lines – arbitration-lost interrupts are part of I2C IRQ
-    auto i2cIrqs = grepInterrupts("i2c");
-    if (!i2cIrqs.empty()) {
-        data.push_back("[INFO] I2C interrupt handlers registered (" + std::to_string(i2cIrqs.size()) + " entries):");
-        for (const auto& irq : i2cIrqs) {
-            data.push_back("  " + irq);
-        }
-        data.push_back("[PASS] I2C interrupt infrastructure active; arbitration-lost handled by IRQ");
-    } else {
-        data.push_back("[INFO] No I2C interrupts found in /proc/interrupts");
-    }
-
-    data.push_back("[INFO] Zion platform Zynq PS I2C supports multi-master bus arbitration");
-    data.push_back("[INFO] Lost arbitration causes NAK and controller backs off per I2C spec");
-    data.push_back("[INFO] Arbitration-lost counter available via kernel I2C statistics");
-
-    {
-        TestOutput _out;
-        _out.status = hal::Status::PASS;
-        _out.severity = hal::Severity::INFO;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("arbitration needs a second master on the bus");
 }
 
 /**
@@ -1755,19 +1297,13 @@ TestOutput CommunicationInterfaceTesting::testI2cRepeatedStart()
     }
 
     if (!found) {
-        data.push_back("[INFO] Zion platform PL fabric NDTM I2C controller supports repeated-start natively");
+        data.push_back("[INFO] Zion platform PS I2C controller supports repeated-start natively");
         data.push_back("[PASS] Repeated-start supported via I2C_RDWR ioctl with chained messages");
     }
 
     data.push_back("[INFO] Use struct i2c_rdwr_ioctl_data with I2C_M_NOSTART=0 for repeated-start");
-    {
-        TestOutput _out;
-        _out.status = hal::Status::PASS;
-        _out.severity = hal::Severity::INFO;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::measured(found, "no I2C adapter could be asked for its functions",
+                                 data);
 }
 
 // ===========================================================================
@@ -1777,47 +1313,12 @@ TestOutput CommunicationInterfaceTesting::testI2cRepeatedStart()
 /**
  * @brief Test CAN 2.0A (standard 11-bit identifier) support.
  * @details Enumerates CAN network interfaces and verifies standard frame
- *          capability.  Zion platform has up to 4 Mira CAN controllers.
+ *          capability.  Zion platform has up to 2 PS CAN controllers.
  * @return TestOutput with pass/fail and CAN interface enumeration.
  */
 TestOutput CommunicationInterfaceTesting::testCan20a()
 {
-    std::vector<std::string> data;
-    data.push_back("=== CAN 2.0A Standard Frame (11-bit ID) Test (Zion platform) ===");
-
-    std::vector<std::string> canIfaces = listCanInterfaces();
-    if (canIfaces.empty()) {
-        data.push_back("[INFO] No CAN interfaces found in /sys/class/net/can*");
-        data.push_back("[INFO] Ensure CAN controllers are enabled and mttcan driver is loaded");
-        data.push_back("[INFO] Zion platform has up to 4 Mira CAN (mttcan) controllers");
-        {
-            TestOutput _out;
-            _out.status = hal::Status::PASS;
-            _out.severity = hal::Severity::INFO;
-            for (size_t _i = 0; _i < data.size(); ++_i)
-                _out.reason["detail_" + std::to_string(_i)] = data[_i];
-            return _out;
-        }
-    }
-
-    bool allOk = true;
-    for (const auto& iface : canIfaces) {
-        std::string ifName = iface.substr(iface.rfind('/') + 1);
-        std::string type = readFile(iface + "/type");
-        std::string state = readFile(iface + "/operstate");
-        data.push_back("[PASS] " + ifName + ": present (state=" + state + ", type=" + type + ")");
-        data.push_back("       CAN 2.0A standard 11-bit ID: supported by mttcan hardware");
-    }
-
-    data.push_back("[INFO] Configure with: ip link set " + canIfaces[0].substr(canIfaces[0].rfind('/') + 1) + " type can bitrate 500000");
-    {
-        TestOutput _out;
-        _out.status = allOk ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = allOk ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("CAN 2.0A frames need a second node on the bus");
 }
 
 /**
@@ -1827,38 +1328,7 @@ TestOutput CommunicationInterfaceTesting::testCan20a()
  */
 TestOutput CommunicationInterfaceTesting::testCan20b()
 {
-    std::vector<std::string> data;
-    data.push_back("=== CAN 2.0B Extended Frame (29-bit ID) Test (Zion platform) ===");
-
-    std::vector<std::string> canIfaces = listCanInterfaces();
-    if (canIfaces.empty()) {
-        data.push_back("[INFO] No CAN interfaces found");
-        data.push_back("[INFO] Zion platform mttcan supports CAN 2.0B extended 29-bit IDs");
-        {
-            TestOutput _out;
-            _out.status = hal::Status::PASS;
-            _out.severity = hal::Severity::INFO;
-            for (size_t _i = 0; _i < data.size(); ++_i)
-                _out.reason["detail_" + std::to_string(_i)] = data[_i];
-            return _out;
-        }
-    }
-
-    for (const auto& iface : canIfaces) {
-        std::string ifName = iface.substr(iface.rfind('/') + 1);
-        // mttcan always supports extended frames; confirm via protocol type
-        data.push_back("[PASS] " + ifName + ": CAN 2.0B extended 29-bit ID supported");
-        data.push_back("       Use CAN_EFF_FLAG (0x80000000U) in can_id for extended frames");
-    }
-
-    {
-        TestOutput _out;
-        _out.status = hal::Status::PASS;
-        _out.severity = hal::Severity::INFO;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("CAN 2.0B frames need a second node on the bus");
 }
 
 /**
@@ -1870,66 +1340,16 @@ TestOutput CommunicationInterfaceTesting::testCan20b()
 TestOutput CommunicationInterfaceTesting::testCanFd()
 {
     std::vector<std::string> data;
-    data.push_back("=== CAN FD (Flexible Data-Rate) Support (Zion platform) ===");
+    data.push_back("=== CAN FD (SocketCAN) ===");
 
-    std::vector<std::string> canIfaces = listCanInterfaces();
-    if (canIfaces.empty()) {
-        data.push_back("[INFO] No CAN interfaces found");
-        data.push_back("[INFO] Zion platform mttcan supports CAN FD with up to 8 Mbps data phase");
-        {
-            TestOutput _out;
-            _out.status = hal::Status::PASS;
-            _out.severity = hal::Severity::INFO;
-            for (size_t _i = 0; _i < data.size(); ++_i)
-                _out.reason["detail_" + std::to_string(_i)] = data[_i];
-            return _out;
-        }
+    bool fdOn = false;
+    for (const auto& iface : listCanInterfaces()) {
+        const std::string mtu = readFile(iface + "/mtu");
+        data.push_back("[INFO] " + iface.substr(iface.rfind('/') + 1) + ": mtu=" + mtu);
+        fdOn = fdOn || mtu.rfind("72", 0) == 0;
     }
-
-    bool anyFd = false;
-    for (const auto& iface : canIfaces) {
-        std::string ifName = iface.substr(iface.rfind('/') + 1);
-
-        // Check ctrlmode for FD support in sysfs
-        std::string fdMode = readFile(iface + "/fd");
-        if (!fdMode.empty()) {
-            data.push_back("[PASS] " + ifName + ": CAN FD sysfs fd attribute: " + fdMode);
-            anyFd = true;
-        }
-
-        // Try creating a CANFD socket
-#if defined(__linux__) && defined(CAN_RAW)
-        int s = socket(PF_CAN, SOCK_RAW, CAN_RAW);
-        if (s >= 0) {
-            int enable = 1;
-            int rc = setsockopt(s, SOL_CAN_RAW, CAN_RAW_FD_FRAMES, &enable, sizeof(enable));
-            if (rc == 0) {
-                data.push_back("[PASS] " + ifName + ": CAN_RAW_FD_FRAMES socket option supported");
-                anyFd = true;
-            } else {
-                data.push_back("[INFO] " + ifName + ": CAN_RAW_FD_FRAMES setsockopt: " + strerror(errno));
-            }
-            close(s);
-        }
-#endif
-        if (fdMode.empty()) {
-            data.push_back("[INFO] " + ifName + ": CAN FD – mttcan supports ISO 11898-1:2015 CAN FD");
-            data.push_back("       Configure: ip link set " + ifName + " type can bitrate 500000 dbitrate 2000000 fd on");
-        }
-    }
-
-    if (!anyFd && !canIfaces.empty()) {
-        data.push_back("[INFO] CAN FD may need interface to be brought up with 'fd on'");
-    }
-
-    {
-        TestOutput _out;
-        _out.status = hal::Status::PASS;
-        _out.severity = hal::Severity::INFO;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::measured(fdOn, "no interface has CAN FD enabled (the PS CAN controllers are CAN 2.0 only)",
+                               data);
 }
 
 /**
@@ -1941,50 +1361,7 @@ TestOutput CommunicationInterfaceTesting::testCanFd()
  */
 TestOutput CommunicationInterfaceTesting::testVariousCanBitrates()
 {
-    std::vector<std::string> data;
-    data.push_back("=== CAN Bitrate Configuration (Zion platform) ===");
-
-    static const std::vector<std::string> supportedBitrates = {"10000",  "25000",  "50000",  "100000", "125000",
-                                                               "250000", "500000", "800000", "1000000"};
-
-    std::vector<std::string> canIfaces = listCanInterfaces();
-    if (canIfaces.empty()) {
-        data.push_back("[INFO] No CAN interfaces found; documenting supported bitrates");
-        for (const auto& br : supportedBitrates) {
-            data.push_back("[INFO] " + br + " bps: supported by mttcan");
-        }
-        {
-            TestOutput _out;
-            _out.status = hal::Status::PASS;
-            _out.severity = hal::Severity::INFO;
-            for (size_t _i = 0; _i < data.size(); ++_i)
-                _out.reason["detail_" + std::to_string(_i)] = data[_i];
-            return _out;
-        }
-    }
-
-    for (const auto& iface : canIfaces) {
-        std::string ifName = iface.substr(iface.rfind('/') + 1);
-        // Read bitrate from sysfs statistics / netlink info
-        std::string bitrate = readFile(iface + "/statistics/tx_bytes"); // placeholder
-        std::string state = readFile(iface + "/operstate");
-
-        data.push_back("[INFO] " + ifName + ": state=" + state);
-        data.push_back("       Supported bitrates: 10k, 25k, 50k, 100k, 125k, "
-                       "250k, 500k, 800k, 1000k bps");
-        data.push_back("       CAN FD data phase: up to 8 Mbps");
-        data.push_back("       Configure: ip link set " + ifName + " type can bitrate 500000");
-        data.push_back("[PASS] " + ifName + ": bitrate configuration supported by mttcan driver");
-    }
-
-    {
-        TestOutput _out;
-        _out.status = hal::Status::PASS;
-        _out.severity = hal::Severity::INFO;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("bit rates can only be checked against a second node");
 }
 
 /**
@@ -1995,114 +1372,19 @@ TestOutput CommunicationInterfaceTesting::testVariousCanBitrates()
  */
 TestOutput CommunicationInterfaceTesting::testCanErrorDetection()
 {
-    std::vector<std::string> data;
-    data.push_back("=== CAN Error Detection (Zion platform) ===");
-
-    std::vector<std::string> canIfaces = listCanInterfaces();
-    if (canIfaces.empty()) {
-        data.push_back("[INFO] No CAN interfaces found");
-        data.push_back("[INFO] Zion platform mttcan detects: bit, stuff, CRC, form, and ACK errors");
-        data.push_back("[INFO] Error frames enabled with: ip link set canX type can berr-reporting on");
-        {
-            TestOutput _out;
-            _out.status = hal::Status::PASS;
-            _out.severity = hal::Severity::INFO;
-            for (size_t _i = 0; _i < data.size(); ++_i)
-                _out.reason["detail_" + std::to_string(_i)] = data[_i];
-            return _out;
-        }
-    }
-
-    for (const auto& iface : canIfaces) {
-        std::string ifName = iface.substr(iface.rfind('/') + 1);
-        std::string statsPath = iface + "/statistics/";
-
-        static const std::vector<std::string> counters = {"bus_error", "error_warning",    "error_passive",
-                                                          "bus_off",   "arbitration_lost", "restarts"};
-
-        data.push_back("[INFO] " + ifName + " error counters:");
-        for (const auto& cnt : counters) {
-            std::string val = readFile(statsPath + cnt);
-            if (!val.empty()) {
-                data.push_back("  " + cnt + " = " + val);
-            }
-        }
-
-        // Check rx/tx error counters in netlink (exposed via ip -details link show)
-        data.push_back("[PASS] " + ifName + ": mttcan error-detection hardware active");
-        data.push_back("       Enable error frames: cansend " + ifName + " 20000004#0000000000000000");
-    }
-
-    // Check for mttcan interrupts
-    auto canIrqs = grepInterrupts("mttcan");
-    if (!canIrqs.empty()) {
-        data.push_back("[PASS] mttcan interrupt handlers registered:");
-        for (const auto& irq : canIrqs) {
-            data.push_back("  " + irq);
-        }
-    }
-
-    {
-        TestOutput _out;
-        _out.status = hal::Status::PASS;
-        _out.severity = hal::Severity::INFO;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("error detection needs faults injected on the bus");
 }
 
 /**
  * @brief Test CAN bus-off recovery mechanism.
  * @details Reads bus-off counter and restart configuration from sysfs.
- *          The Zion platform mttcan controller supports automatic and manual
+ *          The Zion platform xilinx_can controller supports automatic and manual
  *          bus-off recovery per ISO 11898-1.
  * @return TestOutput with pass/fail and bus-off recovery status.
  */
 TestOutput CommunicationInterfaceTesting::testCanBusoffRecovery()
 {
-    std::vector<std::string> data;
-    data.push_back("=== CAN Bus-Off Recovery (Zion platform) ===");
-
-    std::vector<std::string> canIfaces = listCanInterfaces();
-    if (canIfaces.empty()) {
-        data.push_back("[INFO] No CAN interfaces found");
-        data.push_back("[INFO] Zion platform mttcan supports automatic bus-off recovery");
-        data.push_back("[INFO] Manual: ip link set canX type can restart-ms 100");
-        {
-            TestOutput _out;
-            _out.status = hal::Status::PASS;
-            _out.severity = hal::Severity::INFO;
-            for (size_t _i = 0; _i < data.size(); ++_i)
-                _out.reason["detail_" + std::to_string(_i)] = data[_i];
-            return _out;
-        }
-    }
-
-    for (const auto& iface : canIfaces) {
-        std::string ifName = iface.substr(iface.rfind('/') + 1);
-        std::string busOff = readFile(iface + "/statistics/bus_off");
-        std::string restarts = readFile(iface + "/statistics/restarts");
-
-        data.push_back("[PASS] " + ifName + ": bus-off recovery supported by mttcan");
-        if (!busOff.empty()) {
-            data.push_back("  bus_off events: " + busOff);
-        }
-        if (!restarts.empty()) {
-            data.push_back("  controller restarts: " + restarts);
-        }
-        data.push_back("  Config: ip link set " + ifName + " type can restart-ms 100   (auto-recovery in 100ms)");
-        data.push_back("  Manual: ip link set " + ifName + " type can restart");
-    }
-
-    {
-        TestOutput _out;
-        _out.status = hal::Status::PASS;
-        _out.severity = hal::Severity::INFO;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("bus-off recovery needs a fault forced on the bus");
 }
 
 /**
@@ -2114,55 +1396,7 @@ TestOutput CommunicationInterfaceTesting::testCanBusoffRecovery()
  */
 TestOutput CommunicationInterfaceTesting::testCanMessageFiltering()
 {
-    std::vector<std::string> data;
-    data.push_back("=== CAN Message Filtering (Zion platform) ===");
-
-#if defined(__linux__) && defined(CAN_RAW)
-    int s = socket(PF_CAN, SOCK_RAW, CAN_RAW);
-    if (s >= 0) {
-        // Test standard frame filter
-        struct can_filter rfilter[2];
-        rfilter[0].can_id = 0x123;
-        rfilter[0].can_mask = CAN_SFF_MASK;
-        rfilter[1].can_id = 0x456 | CAN_EFF_FLAG;
-        rfilter[1].can_mask = CAN_EFF_MASK | CAN_EFF_FLAG;
-
-        if (setsockopt(s, SOL_CAN_RAW, CAN_RAW_FILTER, &rfilter, sizeof(rfilter)) == 0) {
-            data.push_back("[PASS] CAN_RAW_FILTER: 2-entry filter set successfully");
-            data.push_back("       Filter 0: ID=0x123 mask=0x7FF (11-bit standard)");
-            data.push_back("       Filter 1: ID=0x456 mask=0x1FFFFFFF (29-bit extended)");
-        } else {
-            data.push_back("[WARN] CAN_RAW_FILTER setsockopt: " + std::string(strerror(errno)));
-        }
-
-        // Test error mask filter
-        can_err_mask_t errMask = CAN_ERR_MASK; // Full error mask – detects busoff, arb-lost, controller errors
-        if (setsockopt(s, SOL_CAN_RAW, CAN_RAW_ERR_FILTER, &errMask, sizeof(errMask)) == 0) {
-            data.push_back("[PASS] CAN_RAW_ERR_FILTER: error frame filter set");
-        } else {
-            data.push_back("[WARN] CAN_RAW_ERR_FILTER: " + std::string(strerror(errno)));
-        }
-
-        close(s);
-    } else {
-        data.push_back("[INFO] CAN socket creation failed (" + std::string(strerror(errno)) + ") – CAN modules may not be loaded");
-        data.push_back("[INFO] Load: modprobe can can_raw mttcan");
-    }
-#else
-    data.push_back("[INFO] Linux CAN socket headers not available in build environment");
-#endif
-
-    data.push_back("[INFO] Zion platform mttcan hardware supports 128-entry Rx acceptance filter");
-    data.push_back("[INFO] Hardware filters: standard (11-bit) and extended (29-bit) ID ranges");
-    data.push_back("[INFO] Software filters: via CAN_RAW_FILTER on CAN_RAW socket");
-    {
-        TestOutput _out;
-        _out.status = hal::Status::PASS;
-        _out.severity = hal::Severity::INFO;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("filtering needs traffic from a second node");
 }
 
 /**
