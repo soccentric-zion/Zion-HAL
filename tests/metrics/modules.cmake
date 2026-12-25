@@ -20,3 +20,5 @@ add_metrics_check(thermal_management thermal_management_lib thermal_management_l
     testSocJunctionTemperature:temperature_c testGpuTemperature:temperature_c testCpuTemperature:temperature_c testMemoryTemperature:temperature_c)
 add_metrics_check(pcie pcie_lib pcie_lib pcie_lib.h PcieTesting
     testMultiplePcieDeviceEnumeration:device_count)
+add_metrics_check(clock_and_timing clock_and_timing_lib clock_and_timing_lib clock_and_timing_lib.h ClockAndTimingTesting
+    testSystemClockAccuracy:measured_interval_ms testClockJitterMeasurements:interval_mean_ns,jitter_ns)

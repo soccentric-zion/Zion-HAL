@@ -139,6 +139,7 @@ ClockAndTimingTesting::~ClockAndTimingTesting()
  */
 TestOutput ClockAndTimingTesting::testSystemClockAccuracy()
 {
+    hal::Metrics metrics;
     std::vector<std::string> data;
 
     // --- 1. Readability of CLOCK_REALTIME and CLOCK_MONOTONIC ---
@@ -149,6 +150,7 @@ TestOutput ClockAndTimingTesting::testSystemClockAccuracy()
         data.push_back("FAIL: clock_gettime() returned error: " + std::string(::strerror(errno)));
         {
             TestOutput _out;
+            _out.metrics = metrics;
             _out.status = hal::Status::FAIL;
             _out.severity = hal::Severity::ERROR;
             for (size_t _i = 0; _i < data.size(); ++_i)
@@ -173,6 +175,7 @@ TestOutput ClockAndTimingTesting::testSystemClockAccuracy()
 
     double deltaMs =
         (static_cast<double>(tReal2.tv_sec - tReal1.tv_sec) * 1e3) + (static_cast<double>(tReal2.tv_nsec - tReal1.tv_nsec) * 1e-6);
+    hal::report(metrics, "measured_interval_ms", static_cast<double>(deltaMs));
     data.push_back("1-second interval measured: " + std::to_string(deltaMs) + " ms (expected 1000 ms)");
 
     const double tolerancePct = 5.0; // 5 %
@@ -205,6 +208,7 @@ TestOutput ClockAndTimingTesting::testSystemClockAccuracy()
 
     {
         TestOutput _out;
+        _out.metrics = metrics;
         _out.status = driftOk ? hal::Status::PASS : hal::Status::FAIL;
         _out.severity = driftOk ? hal::Severity::INFO : hal::Severity::ERROR;
         for (size_t _i = 0; _i < data.size(); ++_i)
@@ -639,6 +643,7 @@ TestOutput ClockAndTimingTesting::testPllLockStatus()
  */
 TestOutput ClockAndTimingTesting::testClockJitterMeasurements()
 {
+    hal::Metrics metrics;
     std::vector<std::string> data;
 
     constexpr int samples = 200;
@@ -673,9 +678,12 @@ TestOutput ClockAndTimingTesting::testClockJitterMeasurements()
     double maxNs = *std::max_element(intervals.begin(), intervals.end());
 
     data.push_back("CLOCK_MONOTONIC jitter (" + std::to_string(samples) + " samples):");
+    hal::report(metrics, "interval_mean_ns", static_cast<double>(meanNs));
     data.push_back("  Mean interval : " + std::to_string(meanNs) + " ns");
+    hal::report(metrics, "jitter_ns", static_cast<double>(jitterNs));
     data.push_back("  Jitter (1σ)   : " + std::to_string(jitterNs) + " ns");
     data.push_back("  Min interval  : " + std::to_string(minNs) + " ns");
+    hal::report(metrics, "interval_max_ns", static_cast<double>(maxNs));
     data.push_back("  Max interval  : " + std::to_string(maxNs) + " ns");
 
     // Also report CLOCK_MONOTONIC_RAW if available
@@ -706,6 +714,7 @@ TestOutput ClockAndTimingTesting::testClockJitterMeasurements()
 
     {
         TestOutput _out;
+        _out.metrics = metrics;
         _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
         _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
         for (size_t _i = 0; _i < data.size(); ++_i)
@@ -723,6 +732,7 @@ TestOutput ClockAndTimingTesting::testClockJitterMeasurements()
  */
 TestOutput ClockAndTimingTesting::testRtcAccuracy()
 {
+    hal::Metrics metrics;
     std::vector<std::string> data;
 
     // Read system time
@@ -745,6 +755,7 @@ TestOutput ClockAndTimingTesting::testRtcAccuracy()
             data.push_back("FAIL: RTC not accessible via /dev/rtc0 or sysfs");
             {
                 TestOutput _out;
+                _out.metrics = metrics;
                 _out.status = hal::Status::FAIL;
                 _out.severity = hal::Severity::ERROR;
                 for (size_t _i = 0; _i < data.size(); ++_i)
@@ -755,6 +766,7 @@ TestOutput ClockAndTimingTesting::testRtcAccuracy()
         data.push_back("RTC (sysfs) date: " + rtcDate + "  time: " + rtcTime);
         {
             TestOutput _out;
+            _out.metrics = metrics;
             _out.status = hal::Status::PASS;
             _out.severity = hal::Severity::INFO;
             for (size_t _i = 0; _i < data.size(); ++_i)
@@ -771,6 +783,7 @@ TestOutput ClockAndTimingTesting::testRtcAccuracy()
         data.push_back("FAIL: RTC_RD_TIME ioctl failed: " + std::string(::strerror(errno)));
         {
             TestOutput _out;
+            _out.metrics = metrics;
             _out.status = hal::Status::FAIL;
             _out.severity = hal::Severity::ERROR;
             for (size_t _i = 0; _i < data.size(); ++_i)
@@ -801,6 +814,7 @@ TestOutput ClockAndTimingTesting::testRtcAccuracy()
     long diffSec = static_cast<long>(std::abs(static_cast<double>(rtcEpoch - sysEpoch)));
     data.push_back("RTC time    (UTC): " + std::string(rtcBuf));
     data.push_back("System time (UTC): " + std::string(sysBuf));
+    hal::report(metrics, "rtc_offset_s", static_cast<double>(diffSec));
     data.push_back("Discrepancy: " + std::to_string(diffSec) + " s");
 
     const long threshSec = 5;
@@ -808,6 +822,7 @@ TestOutput ClockAndTimingTesting::testRtcAccuracy()
         data.push_back("FAIL: RTC / system time discrepancy > " + std::to_string(threshSec) + " s");
         {
             TestOutput _out;
+            _out.metrics = metrics;
             _out.status = hal::Status::FAIL;
             _out.severity = hal::Severity::ERROR;
             for (size_t _i = 0; _i < data.size(); ++_i)
@@ -818,6 +833,7 @@ TestOutput ClockAndTimingTesting::testRtcAccuracy()
 
     {
         TestOutput _out;
+        _out.metrics = metrics;
         _out.status = hal::Status::PASS;
         _out.severity = hal::Severity::INFO;
         for (size_t _i = 0; _i < data.size(); ++_i)
