@@ -25,19 +25,6 @@
 // Helper utilities
 // ---------------------------------------------------------------------------
 
-/** Read first line from a sysfs / procfs text file, strip trailing newline. */
-static std::string readFile(const std::string& path)
-{
-    std::ifstream f(path);
-    if (!f.is_open())
-        return "";
-    std::string line;
-    std::getline(f, line);
-    while (!line.empty() && (line.back() == '\n' || line.back() == '\r'))
-        line.pop_back();
-    return line;
-}
-
 /** Return true if a path exists (file or directory). */
 static bool pathExists(const std::string& path)
 {
@@ -133,7 +120,6 @@ TestOutput CameraInterfacesTesting::testCsi2CphyOperation()
 TestOutput CameraInterfacesTesting::testMultipleCameraSimultaneousOperation()
 {
     std::vector<std::string> data;
-    bool passed = true;
 
     data.push_back("=== Multiple Camera Simultaneous Operation (Zynq UltraScale+ MPSoC) ===");
     data.push_back("[INFO] Zynq UltraScale+ MPSoC supports up to 16 simultaneous CSI-2 camera streams");
@@ -180,14 +166,8 @@ TestOutput CameraInterfacesTesting::testMultipleCameraSimultaneousOperation()
     if (!ispFound)
         data.push_back("[INFO] VI platform device not directly visible in sysfs (may be embedded)");
 
-    {
-        TestOutput _out;
-        _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::measured(cameraCount >= 2, "fewer than two cameras answer",
+                                 data);
 }
 
 /** @brief Needs the CSI-2 receiver of a PL camera design. */
@@ -210,68 +190,7 @@ TestOutput CameraInterfacesTesting::testCameraClockGeneration()
  */
 TestOutput CameraInterfacesTesting::testCameraPowerSequencing()
 {
-    std::vector<std::string> data;
-    bool passed = true;
-
-    data.push_back("=== Camera Power Sequencing (Zynq UltraScale+ MPSoC) ===");
-
-    // 1. Check camera regulators via sysfs
-    const std::string regClass = "/sys/class/regulator";
-    int camRegCount = 0;
-    if (pathExists(regClass)) {
-        auto regs = listDir(regClass);
-        for (const auto& r : regs) {
-            std::string name = readFile(r + "/name");
-            // Camera power rails on Zion platform: VDD_CAM, VANA, VDIG, VDDIO_CAM
-            if (name.find("cam") != std::string::npos || name.find("CAM") != std::string::npos || name.find("vana") != std::string::npos ||
-                name.find("vdig") != std::string::npos) {
-                std::string state = readFile(r + "/state");
-                std::string voltage = readFile(r + "/microvolts");
-                data.push_back("[PASS] Regulator: " + name + " state=" + state + " voltage=" + (voltage.empty() ? "N/A" : voltage + " uV"));
-                camRegCount++;
-            }
-        }
-    }
-    if (camRegCount == 0)
-        data.push_back("[INFO] No camera-specific regulators visible in sysfs (may use fixed regulators)");
-
-    // 2. Check GPIO for camera reset/enable pins
-    const std::string gpioClass = "/sys/class/gpio";
-    if (pathExists(gpioClass)) {
-        auto gpioEntries = listDir(gpioClass);
-        int camGpioCount = 0;
-        for (const auto& g : gpioEntries) {
-            std::string label = readFile(g + "/label");
-            if (label.find("cam") != std::string::npos || label.find("reset") != std::string::npos ||
-                label.find("pwdn") != std::string::npos || label.find("enable") != std::string::npos) {
-                std::string val = readFile(g + "/value");
-                std::string dir = readFile(g + "/direction");
-                data.push_back("[PASS] GPIO: " + label + " direction=" + dir + " value=" + val);
-                camGpioCount++;
-            }
-        }
-        data.push_back("[INFO] " + std::to_string(camGpioCount) + " camera-related GPIO(s) found");
-    } else {
-        data.push_back("[INFO] GPIO sysfs class not accessible");
-    }
-
-    // 3. Check if camera devices appear after power-on (V4L2 nodes)
-    auto videoDev = getVideoDevices();
-    if (!videoDev.empty())
-        data.push_back("[PASS] Camera sensor powered and enumerated: " + std::to_string(videoDev.size()) + " node(s)");
-    else
-        data.push_back("[INFO] No camera nodes – attach sensors to validate power sequencing");
-
-    data.push_back("[INFO] Zion platform camera power: AVDD(2.8V) -> DVDD(1.2V) -> IOVDD(1.8V) -> XCLK -> NRESET");
-
-    {
-        TestOutput _out;
-        _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("power sequencing has to be measured with a scope");
 }
 
 /**
@@ -283,7 +202,6 @@ TestOutput CameraInterfacesTesting::testCameraPowerSequencing()
 TestOutput CameraInterfacesTesting::testRaw8()
 {
     std::vector<std::string> data;
-    bool passed = true;
 
     data.push_back("=== RAW8 Pixel Format Support (Zynq UltraScale+ MPSoC) ===");
 
@@ -311,14 +229,8 @@ TestOutput CameraInterfacesTesting::testRaw8()
     if (!raw8Found)
         data.push_back("[INFO] RAW8 not reported by the current sensor");
 
-    {
-        TestOutput _out;
-        _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::measured(raw8Found, "no camera offers this format",
+                                 data);
 }
 
 /**
@@ -330,7 +242,6 @@ TestOutput CameraInterfacesTesting::testRaw8()
 TestOutput CameraInterfacesTesting::testRaw10()
 {
     std::vector<std::string> data;
-    bool passed = true;
 
     data.push_back("=== RAW10 Pixel Format Support (Zynq UltraScale+ MPSoC) ===");
 
@@ -357,14 +268,8 @@ TestOutput CameraInterfacesTesting::testRaw10()
     if (!raw10Found)
         data.push_back("[INFO] RAW10 not reported by the current sensor");
 
-    {
-        TestOutput _out;
-        _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::measured(raw10Found, "no camera offers this format",
+                                 data);
 }
 
 /**
@@ -375,21 +280,14 @@ TestOutput CameraInterfacesTesting::testRaw10()
 TestOutput CameraInterfacesTesting::testRaw12()
 {
     std::vector<std::string> data;
-    bool passed = true;
 
     data.push_back("=== RAW12 Pixel Format Support (Zynq UltraScale+ MPSoC) ===");
 
     auto videoDev = getVideoDevices();
     if (videoDev.empty()) {
         data.push_back("[INFO] No /dev/video* nodes found; RAW12 supported by the capture hardware");
-        {
-            TestOutput _out;
-            _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-            _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-            for (size_t _i = 0; _i < data.size(); ++_i)
-                _out.reason["detail_" + std::to_string(_i)] = data[_i];
-            return _out;
-        }
+        return hal::zynq::measured(false, "no video node",
+                                     data);
     }
 
     bool raw12Found = false;
@@ -411,14 +309,8 @@ TestOutput CameraInterfacesTesting::testRaw12()
         data.push_back("[INFO] RAW12 not reported by the current sensor");
 
     data.push_back("[INFO] RAW12 provides higher dynamic range for automotive imaging sensors");
-    {
-        TestOutput _out;
-        _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::measured(raw12Found, "no camera offers this format",
+                                 data);
 }
 
 /**
@@ -429,7 +321,6 @@ TestOutput CameraInterfacesTesting::testRaw12()
 TestOutput CameraInterfacesTesting::testRaw14()
 {
     std::vector<std::string> data;
-    bool passed = true;
 
     data.push_back("=== RAW14 Pixel Format Support (Zynq UltraScale+ MPSoC) ===");
 
@@ -456,14 +347,8 @@ TestOutput CameraInterfacesTesting::testRaw14()
     if (!raw14Found)
         data.push_back("[INFO] RAW14 not reported by the current sensor");
 
-    {
-        TestOutput _out;
-        _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::measured(raw14Found, "no camera offers this format",
+                                 data);
 }
 
 /**
@@ -475,7 +360,6 @@ TestOutput CameraInterfacesTesting::testRaw14()
 TestOutput CameraInterfacesTesting::testYuv422()
 {
     std::vector<std::string> data;
-    bool passed = true;
 
     data.push_back("=== YUV 4:2:2 Format Support (Zynq UltraScale+ MPSoC) ===");
 
@@ -515,14 +399,8 @@ TestOutput CameraInterfacesTesting::testYuv422()
     if (!yuvFound)
         data.push_back("[INFO] YUV 4:2:2 format not listed by current sensor");
 
-    {
-        TestOutput _out;
-        _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::measured(yuvFound, "no camera offers this format",
+                                 data);
 }
 
 /**
@@ -534,7 +412,6 @@ TestOutput CameraInterfacesTesting::testYuv422()
 TestOutput CameraInterfacesTesting::testRgbFormats()
 {
     std::vector<std::string> data;
-    bool passed = true;
 
     data.push_back("=== RGB Pixel Format Support (Zynq UltraScale+ MPSoC) ===");
 
@@ -561,14 +438,8 @@ TestOutput CameraInterfacesTesting::testRgbFormats()
     if (!rgbFound)
         data.push_back("[INFO] RGB formats not listed by current sensor");
 
-    {
-        TestOutput _out;
-        _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::measured(rgbFound, "no camera offers this format",
+                                 data);
 }
 
 /** @brief Needs an image pipeline in the PL. */
