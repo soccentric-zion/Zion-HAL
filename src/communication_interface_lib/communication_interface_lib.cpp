@@ -6,6 +6,7 @@
  * @copyright (C) SOCCENTRIC LLC */
 
 #include "communication_interface_lib.h"
+#include "platform/zynq_board.h"
 #include "../platform_zynq.h"
 
 #include <algorithm>
@@ -1344,7 +1345,7 @@ TestOutput CommunicationInterfaceTesting::testI2cMasterMode()
         close(fd);
     }
 
-    data.push_back("[INFO] Zion platform I2C controllers (RP1194/Zynq PS) are master-only by default");
+    data.push_back("[INFO] Zynq PS I2C controllers are used as bus masters here");
     {
         TestOutput _out;
         _out.status = allOk ? hal::Status::PASS : hal::Status::FAIL;

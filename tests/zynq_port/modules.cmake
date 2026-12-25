@@ -23,3 +23,5 @@ add_zynq_check(clock_and_timing clock_and_timing_lib clock_and_timing_lib clock_
     testCameraClockOutput)
 add_zynq_check(system_memory system_memory_lib system_memory_lib system_memory_lib.h SystemMemoryTesting
     testMemoryClockFrequency)
+add_zynq_check(communication_interface communication_interface_lib communication_interface_lib communication_interface_lib.h CommunicationInterfaceTesting
+    )
