@@ -2,11 +2,12 @@
  * @file debug_and_development_interfaces.cpp
  * @brief Implementation file for DebugAndDevelopmentInterfaces class
  * @details Provides real hardware tests for debug and development interfaces
- *          on the Zynq UltraScale+ MPSoC platform (Cortex-A78AE, Orin SoC).
+ *          on the Zynq UltraScale+ MPSoC platform (Cortex-A53).
  * @author sandesh ghimire
  * @copyright (C) SOCCENTRIC LLC */
 
 #include "debug_and_development_interfaces.h"
+#include "platform/zynq_board.h"
 #include "../platform_zynq.h"
 
 #include <algorithm>
@@ -199,7 +200,7 @@ TestOutput DebugAndDevelopmentInterfaces::testJtagInterface()
  * @brief Test the Serial Wire Debug (SWD) interface on Zion platform.
  *
  * SWD is the ARM two-wire debug protocol used alongside JTAG.
- * On Zion platform the ARM Cortex-A78AE cores expose debug access via the
+ * On Zion platform the ARM Cortex-A53 cores expose debug access via the
  * CoreSight Debug Access Port (DAP).  This test checks:
  *  1. CoreSight DAP device(s) visible in the CoreSight bus sysfs.
  *  2. At least one CTI (Cross Trigger Interface) device – required for SWD halt.
@@ -484,7 +485,7 @@ TestOutput DebugAndDevelopmentInterfaces::testTracePort()
 /**
  * @brief Test Hardware Performance Monitoring Counters (PMU) on Zion platform.
  *
- * The ARM Cortex-A78AE cores on Zion platform include a PMU (Performance
+ * The ARM Cortex-A53 cores on Zion platform include a PMU (Performance
  * Monitoring Unit) with 6 programmable event counters per core.
  * The Linux perf_event subsystem surfaces these via:
  *  - /proc/sys/kernel/perf_event_paranoid   – access control level
