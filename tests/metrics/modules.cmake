@@ -16,3 +16,5 @@ add_metrics_check(functional_safety functional_safety_lib functional_safety_lib 
     testSafetyMonitoring:temperature_c)
 add_metrics_check(reliability reliability_lib reliability_lib reliability_lib.h ReliabilityTesting
     testBurninTesting:temperature_c)
+add_metrics_check(thermal_management thermal_management_lib thermal_management_lib thermal_management_lib.h ThermalManagementTesting
+    testSocJunctionTemperature:temperature_c testGpuTemperature:temperature_c testCpuTemperature:temperature_c testMemoryTemperature:temperature_c)

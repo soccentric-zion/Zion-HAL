@@ -120,7 +120,7 @@ TestOutput ThermalManagementTesting::testSocJunctionTemperature()
         "SoC die temperature (AMS sysmon): " + std::to_string(tempC) + " °C",
         "Throttle onset:  " + std::to_string(THROTTLE_C) + " °C",
         "Shutdown temp:   " + std::to_string(SHUTDOWN_C) + " °C"};
-    return hal::zynq::verdict(tempC < THROTTLE_C, data);
+    return hal::zynq::verdict(tempC < THROTTLE_C, data, {{"temperature_c", tempC}});
 }
 
 // ---------------------------------------------------------------------------
@@ -136,7 +136,7 @@ TestOutput ThermalManagementTesting::testGpuTemperature()
 
     return hal::zynq::verdict(tempC < THROTTLE_C,
         {"Die temperature, shared by GPU and CPU (AMS sysmon): " + std::to_string(tempC) + " °C",
-         "Throttle onset: " + std::to_string(THROTTLE_C) + " °C"});
+         "Throttle onset: " + std::to_string(THROTTLE_C) + " °C"}, {{"temperature_c", tempC}});
 }
 
 // ---------------------------------------------------------------------------
@@ -152,7 +152,7 @@ TestOutput ThermalManagementTesting::testCpuTemperature()
     for (const auto& reading : hal::zynq::readSysmon().temperatures)
         data.push_back("AMS " + reading.name + ": " + std::to_string(reading.value) + " °C");
     data.push_back("Cortex-A53 cores have no per-core temperature sensor.");
-    return hal::zynq::verdict(tempC < THROTTLE_C, data);
+    return hal::zynq::verdict(tempC < THROTTLE_C, data, {{"temperature_c", tempC}});
 }
 
 // ---------------------------------------------------------------------------
@@ -161,6 +161,7 @@ TestOutput ThermalManagementTesting::testCpuTemperature()
 // ---------------------------------------------------------------------------
 TestOutput ThermalManagementTesting::testMemoryTemperature()
 {
+    hal::Metrics metrics;
     std::vector<std::string> data;
     bool passed = true;
 
@@ -170,6 +171,7 @@ TestOutput ThermalManagementTesting::testMemoryTemperature()
     data.push_back("Memory temperature is proxied by SoC die temperature.");
 
     double socC = readSocTempC();
+    hal::report(metrics, "temperature_c", static_cast<double>(socC));
     data.push_back("SoC/memory proxy temperature: " + std::to_string(socC) + " °C");
     data.push_back("DDR4 max operating temperature: 85°C");
 
@@ -182,6 +184,7 @@ TestOutput ThermalManagementTesting::testMemoryTemperature()
 
     {
         TestOutput _out;
+        _out.metrics = metrics;
         _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
         _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
         for (size_t _i = 0; _i < data.size(); ++_i)
@@ -196,6 +199,7 @@ TestOutput ThermalManagementTesting::testMemoryTemperature()
 // ---------------------------------------------------------------------------
 TestOutput ThermalManagementTesting::testBoardAmbientTemperature()
 {
+    hal::Metrics metrics;
     std::vector<std::string> data;
     bool passed = true;
 
@@ -204,6 +208,7 @@ TestOutput ThermalManagementTesting::testBoardAmbientTemperature()
     long long rp1Temp = thrmReadInt("/sys/class/thermal/thermal_zone1/temp");
     if (rp1Temp > 0) {
         double c = rp1Temp / 1000.0;
+        hal::reportPeak(metrics, "ambient_c", static_cast<double>(c));
         data.push_back("thermal_zone1 (plio-thermal): " + std::to_string(c) + " °C");
         if (c > 85.0) {
             passed = false;
@@ -235,6 +240,7 @@ TestOutput ThermalManagementTesting::testBoardAmbientTemperature()
     if (passed) data.push_back("PASS: Board ambient temperature check complete.");
     {
         TestOutput _out;
+        _out.metrics = metrics;
         _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
         _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
         for (size_t _i = 0; _i < data.size(); ++_i)
@@ -248,6 +254,7 @@ TestOutput ThermalManagementTesting::testBoardAmbientTemperature()
 // ---------------------------------------------------------------------------
 TestOutput ThermalManagementTesting::testAllThermalZones()
 {
+    hal::Metrics metrics;
     std::vector<std::string> data;
     bool passed = true;
 
@@ -258,6 +265,7 @@ TestOutput ThermalManagementTesting::testAllThermalZones()
         data.push_back("FAIL: No thermal zones found.");
         {
             TestOutput _out;
+            _out.metrics = metrics;
             _out.status = hal::Status::FAIL;
             _out.severity = hal::Severity::ERROR;
             for (size_t _i = 0; _i < data.size(); ++_i)
@@ -270,13 +278,16 @@ TestOutput ThermalManagementTesting::testAllThermalZones()
         std::string flag = "";
         if (z.second >= SHUTDOWN_C) { flag = " *** OVER SHUTDOWN ***"; passed = false; }
         else if (z.second >= THROTTLE_C) { flag = " [THROTTLING]"; passed = false; }
+        hal::reportPeak(metrics, "zone_temperature_c", static_cast<double>(z.second));
         data.push_back("  " + z.first + ": " + std::to_string(z.second) + " °C" + flag);
     }
 
+    hal::report(metrics, "zone_count", static_cast<double>(zones.size()));
     data.push_back("Total thermal zones: " + std::to_string(zones.size()));
     if (passed) data.push_back("PASS: All thermal zones within safe range.");
     {
         TestOutput _out;
+        _out.metrics = metrics;
         _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
         _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
         for (size_t _i = 0; _i < data.size(); ++_i)
@@ -304,7 +315,7 @@ TestOutput ThermalManagementTesting::testThermalThrottlingThresholds()
         return hal::zynq::skipped("needs thermal trip points and the AMS sysmon from the board's kernel");
 
     data.push_back("Die temperature: " + std::to_string(tempC) + " °C");
-    return hal::zynq::verdict(tempC < THROTTLE_C, data);
+    return hal::zynq::verdict(tempC < THROTTLE_C, data, {{"temperature_c", tempC}});
 }
 
 // ---------------------------------------------------------------------------
@@ -312,6 +323,7 @@ TestOutput ThermalManagementTesting::testThermalThrottlingThresholds()
 // ---------------------------------------------------------------------------
 TestOutput ThermalManagementTesting::testThermalShutdownTemperature()
 {
+    hal::Metrics metrics;
     std::vector<std::string> data;
     bool passed = true;
 
@@ -334,6 +346,7 @@ TestOutput ThermalManagementTesting::testThermalShutdownTemperature()
     }
 
     double curC = readSocTempC();
+    hal::report(metrics, "temperature_c", static_cast<double>(curC));
     data.push_back("Current temperature: " + std::to_string(curC) + " °C");
     data.push_back("Headroom to shutdown: " + std::to_string(SHUTDOWN_C - curC) + " °C");
 
@@ -346,6 +359,7 @@ TestOutput ThermalManagementTesting::testThermalShutdownTemperature()
 
     {
         TestOutput _out;
+        _out.metrics = metrics;
         _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
         _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
         for (size_t _i = 0; _i < data.size(); ++_i)
@@ -360,12 +374,14 @@ TestOutput ThermalManagementTesting::testThermalShutdownTemperature()
 // ---------------------------------------------------------------------------
 TestOutput ThermalManagementTesting::testCoolingSolutionEffectiveness()
 {
+    hal::Metrics metrics;
     std::vector<std::string> data;
     bool passed = true;
 
     data.push_back("Cooling solution effectiveness (3-second stress test)");
 
     double tempBefore = readSocTempC();
+    hal::report(metrics, "temperature_before_c", static_cast<double>(tempBefore));
     data.push_back("Temperature before stress: " + std::to_string(tempBefore) + " °C");
 
     // Run 3-second CPU stress on all 4 cores
@@ -375,6 +391,7 @@ TestOutput ThermalManagementTesting::testCoolingSolutionEffectiveness()
     for (auto& t : threads) t.join();
 
     double tempAfter = readSocTempC();
+    hal::report(metrics, "temperature_c", static_cast<double>(tempAfter));
     data.push_back("Temperature after stress:  " + std::to_string(tempAfter)  + " °C");
     data.push_back("Temperature rise: " + std::to_string(tempAfter - tempBefore) + " °C");
 
@@ -391,6 +408,7 @@ TestOutput ThermalManagementTesting::testCoolingSolutionEffectiveness()
 
     {
         TestOutput _out;
+        _out.metrics = metrics;
         _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
         _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
         for (size_t _i = 0; _i < data.size(); ++_i)
@@ -439,6 +457,7 @@ TestOutput ThermalManagementTesting::testTemperatureDistributionAcrossDie()
 // ---------------------------------------------------------------------------
 TestOutput ThermalManagementTesting::testSustainedThermalPerformance()
 {
+    hal::Metrics metrics;
     std::vector<std::string> data;
     bool passed = true;
 
@@ -450,6 +469,7 @@ TestOutput ThermalManagementTesting::testSustainedThermalPerformance()
     if (freqFile.is_open()) { freqFile >> freqBefore; }
 
     double tempBefore = readSocTempC();
+    hal::report(metrics, "temperature_before_c", static_cast<double>(tempBefore));
     data.push_back("Initial: T=" + std::to_string(tempBefore) + " °C, " +
                    "freq=" + std::to_string(freqBefore / 1000) + " MHz");
 
@@ -464,6 +484,7 @@ TestOutput ThermalManagementTesting::testSustainedThermalPerformance()
     if (freqFile2.is_open()) { freqFile2 >> freqAfter; }
 
     double tempAfter = readSocTempC();
+    hal::report(metrics, "temperature_c", static_cast<double>(tempAfter));
     data.push_back("After 5s: T=" + std::to_string(tempAfter) + " °C, " +
                    "freq=" + std::to_string(freqAfter / 1000) + " MHz");
 
@@ -485,6 +506,7 @@ TestOutput ThermalManagementTesting::testSustainedThermalPerformance()
 
     {
         TestOutput _out;
+        _out.metrics = metrics;
         _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
         _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
         for (size_t _i = 0; _i < data.size(); ++_i)
@@ -499,6 +521,7 @@ TestOutput ThermalManagementTesting::testSustainedThermalPerformance()
 // ---------------------------------------------------------------------------
 TestOutput ThermalManagementTesting::testThermalRecoveryTime()
 {
+    hal::Metrics metrics;
     std::vector<std::string> data;
     bool passed = true;
 
@@ -513,6 +536,7 @@ TestOutput ThermalManagementTesting::testThermalRecoveryTime()
     }
 
     double peakC = readSocTempC();
+    hal::report(metrics, "peak_temperature_c", static_cast<double>(peakC));
     data.push_back("Peak temperature after 3s stress: " + std::to_string(peakC) + " °C");
 
     // Wait up to 30s for recovery to within 10°C of baseline
@@ -527,7 +551,9 @@ TestOutput ThermalManagementTesting::testThermalRecoveryTime()
     double recoverySec = std::chrono::duration<double>(
         std::chrono::steady_clock::now() - tStart).count();
 
+    hal::report(metrics, "temperature_c", static_cast<double>(recoveredC));
     data.push_back("Temperature after cooling: " + std::to_string(recoveredC) + " °C");
+    hal::report(metrics, "recovery_s", static_cast<double>(recoverySec));
     data.push_back("Recovery time: " + std::to_string(recoverySec) + " s");
 
     if (recoveredC > THROTTLE_C) {
@@ -539,6 +565,7 @@ TestOutput ThermalManagementTesting::testThermalRecoveryTime()
 
     {
         TestOutput _out;
+        _out.metrics = metrics;
         _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
         _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
         for (size_t _i = 0; _i < data.size(); ++_i)
