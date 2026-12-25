@@ -60,3 +60,4 @@ add_zynq_check(video_encode_decode video_encode_decode_lib video_encode_decode_l
     )
 add_zynq_check(watchdog_and_reset watchdog_and_reset_lib watchdog_and_reset_lib watchdog_and_reset_lib.h WatchdogAndResetTesting
     testPoweronReset testThermalReset testResetReasonLogging)
+add_zynq_check(imu imu_lib imu_lib imu_lib.h ImuTesting)

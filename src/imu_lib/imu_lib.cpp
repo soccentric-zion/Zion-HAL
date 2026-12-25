@@ -385,7 +385,7 @@ TestOutput ImuTesting::testImuToZionInterface()
     // Check I2C-1 presence
     bool i2c1 = !imuRunCmd("ls /dev/i2c-1 2>/dev/null").empty();
     data.push_back(i2c1 ? "[PASS] /dev/i2c-1 present"
-                        : "[WARN] /dev/i2c-1 not found — enable with dtparam=i2c_arm=on");
+                        : "[WARN] /dev/i2c-1 not found — enable it in the device tree");
 
     // Scan I2C-1 for common IMU addresses
     if (i2c1)
