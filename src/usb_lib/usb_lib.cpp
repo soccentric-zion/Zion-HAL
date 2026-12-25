@@ -290,14 +290,8 @@ TestOutput UsbTesting::testUsb32Gen2Speed()
     }
 
     data.push_back("SuperSpeed+ (Gen2) device instances: " + std::to_string(ssPlus));
-    {
-        TestOutput _out;
-        _out.status = found ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = found ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::measured(ssPlus > 0, "no SuperSpeed+ device is attached",
+                                 data);
 }
 
 /**
@@ -343,14 +337,8 @@ TestOutput UsbTesting::testUsb31Gen1BackwardCompatibility()
         data.push_back("[WARN] No SuperSpeed (5 Gbps) ports or devices detected – connect a USB 3.x device");
 
     data.push_back("USB 3.1 Gen1 (5 Gbps) device count: " + std::to_string(ss5Count));
-    {
-        TestOutput _out;
-        _out.status = found ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = found ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::measured(ss5Count > 0, "no SuperSpeed device is attached",
+                                 data);
 }
 
 /**
@@ -396,14 +384,8 @@ TestOutput UsbTesting::testUsb20BackwardCompatibility()
     data.push_back("USB 2.0 HS (480 Mbps) devices: " + std::to_string(hs480));
     data.push_back("USB FS (12 Mbps) devices: " + std::to_string(fs12));
     data.push_back("USB LS (1.5 Mbps) devices: " + std::to_string(ls15));
-    {
-        TestOutput _out;
-        _out.status = found ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = found ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::measured(hs480 + fs12 + ls15 > 0, "no USB 2.0 device is attached",
+                                 data);
 }
 
 /**
@@ -415,85 +397,7 @@ TestOutput UsbTesting::testUsb20BackwardCompatibility()
  */
 TestOutput UsbTesting::testUsbPowerDelivery()
 {
-    std::vector<std::string> data;
-    bool passed = false;
-
-    data.push_back("=== USB Power Delivery (VBUS / USB-PD) ===");
-
-    // Check VBUS power for each connected USB device config
-    std::vector<std::string> devs = getUsbDevices();
-    int selfPoweredCount = 0;
-    int busPoweredCount = 0;
-
-    for (const auto& dev : devs) {
-        std::string bmAttrs = readSysfs(dev + "/bmAttributes");
-        std::string maxPower = readSysfs(dev + "/bMaxPower");
-        std::string name = dev.substr(dev.find_last_of('/') + 1);
-
-        if (bmAttrs.empty() || maxPower.empty())
-            continue;
-
-        // bmAttributes bit 6: self-powered
-        try {
-            int attrs = std::stoi(bmAttrs, nullptr, 16);
-            bool selfPowered = (attrs & 0x40) != 0;
-            if (selfPowered) {
-                data.push_back("[INFO] " + name + ": self-powered, maxPower=" + maxPower + " mA");
-                selfPoweredCount++;
-            } else {
-                data.push_back("[INFO] " + name + ": bus-powered, maxPower=" + maxPower + " mA");
-                busPoweredCount++;
-            }
-        }
-        catch (...) {
-        }
-    }
-
-    // Check USB-C / PD power supply entries
-    const std::string psSysfs = "/sys/class/power_supply";
-    DIR* dir = opendir(psSysfs.c_str());
-    int pdEntries = 0;
-    if (dir) {
-        struct dirent* entry;
-        while ((entry = readdir(dir)) != nullptr) {
-            std::string name = entry->d_name;
-            if (name == "." || name == "..")
-                continue;
-            // Look for USB-PD / UCSI-related entries
-            if (name.find("usb") != std::string::npos || name.find("pd") != std::string::npos || name.find("tcpm") != std::string::npos ||
-                name.find("charger") != std::string::npos) {
-                std::string psPath = psSysfs + "/" + name;
-                std::string type = readSysfs(psPath + "/type");
-                std::string online = readSysfs(psPath + "/online");
-                std::string voltageMv = readSysfs(psPath + "/voltage_now");
-                data.push_back("[INFO] Power supply: " + name + "  type=" + type + "  online=" + online + "  voltage=" + voltageMv + " uV");
-                pdEntries++;
-                passed = true;
-            }
-        }
-        closedir(dir);
-    }
-
-    // Even without PD, being able to enumerate devices implies VBUS works
-    if (!passed && (selfPoweredCount + busPoweredCount) > 0) {
-        data.push_back("[PASS] VBUS active – " + std::to_string(busPoweredCount) + " bus-powered device(s) enumerated");
-        passed = true;
-    }
-
-    if (!passed)
-        data.push_back("[WARN] No USB power delivery or bus-powered devices detected");
-
-    data.push_back("Self-powered devices: " + std::to_string(selfPoweredCount));
-    data.push_back("Bus-powered devices : " + std::to_string(busPoweredCount));
-    data.push_back("USB-PD supply entries: " + std::to_string(pdEntries));
-    {
-        TestOutput _out;
-        _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("no power delivery contract can be read from the USB devices");
 }
 
 /**
@@ -576,61 +480,7 @@ TestOutput UsbTesting::testMultipleUsbDeviceEnumeration()
  */
 TestOutput UsbTesting::testUsbHotplugDetection()
 {
-    std::vector<std::string> data;
-    bool passed = false;
-
-    data.push_back("=== USB Hotplug Detection ===");
-
-    // Check if systemd-udevd or udevd is running
-    std::string udevCheck = runCommand("pgrep -x systemd-udevd 2>/dev/null || pgrep -x udevd 2>/dev/null");
-    if (!udevCheck.empty()) {
-        // trim newlines
-        while (!udevCheck.empty() && (udevCheck.back() == '\n' || udevCheck.back() == '\r'))
-            udevCheck.pop_back();
-        data.push_back("[PASS] udevd is running (PID " + udevCheck + ")");
-        passed = true;
-    } else {
-        data.push_back("[WARN] udevd process not detected via pgrep");
-    }
-
-    // Check udev runtime directory
-    const std::string udevRun = "/run/udev";
-    if (pathExists(udevRun)) {
-        data.push_back("[PASS] udev runtime directory present: " + udevRun);
-        passed = true;
-    }
-
-    // Check /sys/kernel/uevent_seqnum – increments on every hotplug event
-    std::string seqnum = readSysfs("/sys/kernel/uevent_seqnum");
-    if (!seqnum.empty()) {
-        data.push_back("[PASS] Kernel uevent_seqnum=" + seqnum + " (hotplug event counter)");
-        passed = true;
-    }
-
-    // Check USB autosuspend / wakeup-capable root hubs (Zion platform power mgmt)
-    std::vector<std::string> devs = getUsbDevices();
-    int wakeupCapable = 0;
-    for (const auto& dev : devs) {
-        std::string name = dev.substr(dev.find_last_of('/') + 1);
-        std::string wakeup = readSysfs(dev + "/power/wakeup");
-        if (!wakeup.empty()) {
-            data.push_back("[INFO] " + name + ": power/wakeup=" + wakeup);
-            wakeupCapable++;
-        }
-    }
-    data.push_back("USB devices with wakeup capability: " + std::to_string(wakeupCapable));
-
-    if (!passed)
-        data.push_back("[FAIL] USB hotplug infrastructure not detected");
-
-    {
-        TestOutput _out;
-        _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("needs a device plugged and unplugged");
 }
 
 /**
@@ -643,69 +493,7 @@ TestOutput UsbTesting::testUsbHotplugDetection()
  */
 TestOutput UsbTesting::testUsbSuspendresume()
 {
-    std::vector<std::string> data;
-    bool passed = false;
-
-    data.push_back("=== USB Suspend / Resume (Runtime PM) ===");
-
-    // Global autosuspend delay
-    std::string autosuspendDelay = readSysfs("/sys/module/usbcore/parameters/autosuspend");
-    data.push_back("[INFO] usbcore autosuspend delay: " + autosuspendDelay + " seconds");
-
-    std::vector<std::string> devs = getUsbDevices();
-    int suspendedCount = 0;
-    int activeCount = 0;
-    int autosuspendCount = 0;
-
-    for (const auto& dev : devs) {
-        std::string name = dev.substr(dev.find_last_of('/') + 1);
-
-        // Skip interface directories
-        if (name.find(':') != std::string::npos)
-            continue;
-
-        std::string control = readSysfs(dev + "/power/control");
-        std::string runtimeStatus = readSysfs(dev + "/power/runtime_status");
-        std::string autosuspend = readSysfs(dev + "/power/autosuspend");
-
-        if (control.empty())
-            continue;
-
-        data.push_back("[INFO] " + name + ": control=" + control + "  runtime_status=" + runtimeStatus + "  autosuspend=" + autosuspend +
-                       "s");
-
-        if (runtimeStatus == "suspended")
-            suspendedCount++;
-        else if (runtimeStatus == "active")
-            activeCount++;
-
-        if (control == "auto")
-            autosuspendCount++;
-    }
-
-    data.push_back("Suspended devices  : " + std::to_string(suspendedCount));
-    data.push_back("Active devices     : " + std::to_string(activeCount));
-    data.push_back("Autosuspend-enabled: " + std::to_string(autosuspendCount));
-
-    // Zion platform supports USB runtime PM; having the sysfs attributes is enough to pass
-    if (suspendedCount > 0 || autosuspendCount > 0) {
-        data.push_back("[PASS] USB suspend/resume runtime PM is functional");
-        passed = true;
-    } else if (activeCount > 0) {
-        data.push_back("[PASS] USB devices are active; runtime PM attributes accessible");
-        passed = true;
-    } else {
-        data.push_back("[WARN] No USB devices with runtime PM attributes found");
-    }
-
-    {
-        TestOutput _out;
-        _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("no device is suspended and resumed");
 }
 
 /**
@@ -926,6 +714,9 @@ TestOutput UsbTesting::testUsbNetworkAdapters()
 
     hal::report(metrics, "device_count", static_cast<double>(netCount));
     data.push_back("USB network interface count: " + std::to_string(netCount));
+    if (passed && !(netCount > 0))
+        return hal::zynq::measured(false, "no USB network adapter is attached",
+                                     data, metrics);
     {
         TestOutput _out;
         _out.metrics = metrics;
@@ -1011,6 +802,9 @@ TestOutput UsbTesting::testUsbHubs()
     if (!passed)
         data.push_back("[FAIL] No USB hubs detected");
 
+    if (passed && !(hubCount > 0))
+        return hal::zynq::measured(false, "no USB hub found",
+                                     data, metrics);
     {
         TestOutput _out;
         _out.metrics = metrics;

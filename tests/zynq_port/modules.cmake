@@ -54,8 +54,7 @@ add_zynq_check(software_interface software_interface_lib software_interface_lib 
     testCudaRuntime testTensorrtInference testVpi testCudnnLibrary testMultimediaApi)
 add_zynq_check(system_integration system_integration_lib system_integration_lib system_integration_lib.h SystemIntegrationTesting
     testMultimodalAiWorkloads testSensorFusionPipeline testAutonomousDrivingStack)
-add_zynq_check(usb usb_lib usb_lib usb_lib.h UsbTesting
-    )
+add_zynq_check(usb usb_lib usb_lib usb_lib.h UsbTesting testUsbPowerDelivery testUsbHotplugDetection testUsbSuspendresume)
 add_zynq_check(video_encode_decode video_encode_decode_lib video_encode_decode_lib video_encode_decode_lib.h VideoEncodeDecodeTesting
     testAv1Encoding testEncoderPowerConsumption)
 add_zynq_check(watchdog_and_reset watchdog_and_reset_lib watchdog_and_reset_lib watchdog_and_reset_lib.h WatchdogAndResetTesting
