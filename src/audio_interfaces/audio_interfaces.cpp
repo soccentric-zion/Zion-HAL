@@ -217,6 +217,7 @@ TestOutput AudioInterfaces::testI2sInterface()
  */
 TestOutput AudioInterfaces::testAudioInput()
 {
+    hal::Metrics metrics;
     std::vector<std::string> data;
     bool passed = true;
 
@@ -229,6 +230,7 @@ TestOutput AudioInterfaces::testAudioInput()
             captureDevs.push_back(d);
     }
 
+    hal::report(metrics, "capture_device_count", static_cast<double>(captureDevs.size()));
     if (!captureDevs.empty()) {
         data.push_back("Capture PCM nodes found: " + std::to_string(captureDevs.size()));
         for (const auto& dev : captureDevs)
@@ -267,6 +269,7 @@ TestOutput AudioInterfaces::testAudioInput()
 
     {
         TestOutput _out;
+        _out.metrics = metrics;
         _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
         _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
         for (size_t _i = 0; _i < data.size(); ++_i)
@@ -285,6 +288,7 @@ TestOutput AudioInterfaces::testAudioInput()
  */
 TestOutput AudioInterfaces::testAudioOutput()
 {
+    hal::Metrics metrics;
     std::vector<std::string> data;
     bool passed = true;
 
@@ -297,6 +301,7 @@ TestOutput AudioInterfaces::testAudioOutput()
             playbackDevs.push_back(d);
     }
 
+    hal::report(metrics, "playback_device_count", static_cast<double>(playbackDevs.size()));
     if (!playbackDevs.empty()) {
         data.push_back("Playback PCM nodes found: " + std::to_string(playbackDevs.size()));
         for (const auto& dev : playbackDevs)
@@ -334,6 +339,7 @@ TestOutput AudioInterfaces::testAudioOutput()
 
     {
         TestOutput _out;
+        _out.metrics = metrics;
         _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
         _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
         for (size_t _i = 0; _i < data.size(); ++_i)
@@ -728,6 +734,7 @@ TestOutput AudioInterfaces::testAudioDmaTransfers()
  */
 TestOutput AudioInterfaces::testAudioLatency()
 {
+    hal::Metrics metrics;
     std::vector<std::string> data;
     bool passed = true;
 
@@ -769,6 +776,7 @@ TestOutput AudioInterfaces::testAudioLatency()
 
                 // Automotive requirement: period latency ≤ 10 ms
                 if (periodMs > 10.0) {
+                    hal::report(metrics, "period_ms", static_cast<double>(periodMs));
                     data.push_back("WARN: Period latency " + std::to_string(periodMs) + " ms exceeds 10 ms target");
                     passed = false;
                 }
@@ -821,6 +829,7 @@ TestOutput AudioInterfaces::testAudioLatency()
 
     {
         TestOutput _out;
+        _out.metrics = metrics;
         _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
         _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
         for (size_t _i = 0; _i < data.size(); ++_i)

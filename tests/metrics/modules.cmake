@@ -34,3 +34,5 @@ add_metrics_check(system_integration system_integration_lib system_integration_l
     testEndtoendLatency:memory_latency_us testSystemBottleneckIdentification:memory_used_percent)
 add_metrics_check(debug_and_development_interfaces debug_and_development_interfaces debug_and_development_interfaces debug_and_development_interfaces.h DebugAndDevelopmentInterfaces
     testPerformanceCounters:arm_pmu_count)
+add_metrics_check(audio_interfaces audio_interfaces audio_interfaces audio_interfaces.h AudioInterfaces
+    )
