@@ -1,7 +1,7 @@
 /**
  * @file system_memory_lib.cpp
  * @brief Implementation file for SystemMemoryTesting class — Zynq UltraScale+ MPSoC
- *        Tests the LPDDR4X-4267 64-bit memory subsystem.
+ *        Tests the DDR4 64-bit memory subsystem.
  *        Zion platform ships with 4 GB or 8 GB; there is no 64 GB variant.
  * @author sandesh ghimire
  * @copyright (C) SOCCENTRIC LLC */
@@ -26,7 +26,7 @@
 #include <vector>
 
 // ---------------------------------------------------------------------------
-// Zion platform LPDDR4X constants
+// Zion platform DDR4 constants
 // ---------------------------------------------------------------------------
 static constexpr long long MEM_4GB  = ZYNQ_MEM_4GB_BYTES;  // 4 GB
 static constexpr long long MEM_8GB  = ZYNQ_MEM_8GB_BYTES;  // 8 GB
@@ -118,14 +118,14 @@ SystemMemoryTesting::~SystemMemoryTesting()
 
 // ---------------------------------------------------------------------------
 // 1. testAll64gbMemoryAccessibility
-//    Zion platform has 4 GB or 8 GB LPDDR4X. Verify total accessible memory via sysinfo.
+//    Zion platform has 4 GB or 8 GB DDR4. Verify total accessible memory via sysinfo.
 // ---------------------------------------------------------------------------
 TestOutput SystemMemoryTesting::testAll64gbMemoryAccessibility()
 {
     std::vector<std::string> data;
     bool passed = true;
 
-    data.push_back("Platform: " + std::string(PLATFORM_NAME) + " — LPDDR4X-4267");
+    data.push_back("Platform: " + std::string(PLATFORM_NAME) + " — DDR4");
     data.push_back("NOTE: Zion platform ships with 4 GB or 8 GB RAM (not 64 GB).");
 
     struct sysinfo si{};
@@ -143,9 +143,9 @@ TestOutput SystemMemoryTesting::testAll64gbMemoryAccessibility()
         passed = false;
         data.push_back("FAIL: Reported RAM (" + std::to_string(totalGB) + " GB) is unexpectedly low.");
     } else if (totalBytes >= MEM_8GB * 0.9) {
-        data.push_back("PASS: 8 GB LPDDR4X memory accessible.");
+        data.push_back("PASS: 8 GB DDR4 memory accessible.");
     } else {
-        data.push_back("PASS: 4 GB LPDDR4X memory accessible.");
+        data.push_back("PASS: 4 GB DDR4 memory accessible.");
     }
 
     {
@@ -160,7 +160,7 @@ TestOutput SystemMemoryTesting::testAll64gbMemoryAccessibility()
 
 // ---------------------------------------------------------------------------
 // 2. testMemoryBankTesting
-//    On Zion platform, LPDDR4X is a single-channel 64-bit interface — no multi-bank
+//    On Zion platform, DDR4 is a single-channel 64-bit interface — no multi-bank
 //    selection at user level. Verify via /proc/iomem and dmidecode.
 // ---------------------------------------------------------------------------
 TestOutput SystemMemoryTesting::testMemoryBankTesting()
@@ -168,7 +168,7 @@ TestOutput SystemMemoryTesting::testMemoryBankTesting()
     std::vector<std::string> data;
     bool passed = true;
 
-    data.push_back("LPDDR4X bank structure: single 64-bit channel (Zion platform)");
+    data.push_back("DDR4 bank structure: single 64-bit channel (Zion platform)");
 
     // /proc/iomem shows RAM regions
     std::ifstream iomem("/proc/iomem");
@@ -201,20 +201,18 @@ TestOutput SystemMemoryTesting::testMemoryBankTesting()
 
 // ---------------------------------------------------------------------------
 // 3. test256bitMemoryInterface
-//    Zion platform has a 64-bit (not 256-bit) LPDDR4X interface.
+//    Zion platform has a 64-bit (not 256-bit) DDR4 interface.
 // ---------------------------------------------------------------------------
 TestOutput SystemMemoryTesting::test256bitMemoryInterface()
 {
     std::vector<std::string> data;
     bool passed = true;
 
-    data.push_back("Memory bus width: " + std::to_string(MEM_BUS) + "-bit (LPDDR4X-4267)");
+    data.push_back("Memory bus width: " + std::to_string(MEM_BUS) + "-bit (DDR4)");
     data.push_back("NOTE: Zion platform uses a 64-bit bus. 256-bit interfaces are found on server/HPC platforms.");
-    data.push_back("LPDDR4X speed: " + std::to_string(static_cast<int>(ZYNQ_MEM_SPEED_MHZ)) + " MHz");
     data.push_back("Theoretical bandwidth: " + std::to_string(MEM_BW) + " GB/s");
-    data.push_back("Bus width calculation: 64-bit × 4267 MT/s × 2 (DDR) / 8 = ~17 GB/s");
 
-    data.push_back("PASS: 64-bit LPDDR4X memory interface confirmed for Zion platform.");
+    data.push_back("PASS: 64-bit DDR4 memory interface confirmed for Zion platform.");
     {
         TestOutput _out;
         _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
@@ -227,7 +225,7 @@ TestOutput SystemMemoryTesting::test256bitMemoryInterface()
 
 // ---------------------------------------------------------------------------
 // 4. testMemoryClockFrequency
-//    Read LPDDR4X clock via DMI/sysfs or report theoretical value.
+//    Read DDR4 clock via DMI/sysfs or report theoretical value.
 // ---------------------------------------------------------------------------
 TestOutput SystemMemoryTesting::testMemoryClockFrequency()
 {
@@ -243,7 +241,7 @@ TestOutput SystemMemoryTesting::testMemoryBandwidth()
     std::vector<std::string> data;
     bool passed = true;
 
-    data.push_back("LPDDR4X-4267 memory bandwidth microbenchmark (memcpy)");
+    data.push_back("DDR4 memory bandwidth microbenchmark (memcpy)");
     data.push_back("Buffer size: 256 MB");
 
     const size_t BUF = 256 * 1024 * 1024; // 256 MB
@@ -317,7 +315,7 @@ TestOutput SystemMemoryTesting::testMemoryLatencyMeasurements()
 
 // ---------------------------------------------------------------------------
 // 7. testMemoryErrorCorrection
-//    Zion platform LPDDR4X does NOT support ECC. Document this clearly.
+//    Zion platform DDR4 does NOT support ECC. Document this clearly.
 // ---------------------------------------------------------------------------
 TestOutput SystemMemoryTesting::testMemoryErrorCorrection()
 {
@@ -325,15 +323,15 @@ TestOutput SystemMemoryTesting::testMemoryErrorCorrection()
     bool passed = true;
 
     data.push_back("Memory error correction status for Zion platform");
-    data.push_back("Zion platform LPDDR4X-4267: NO hardware ECC support.");
-    data.push_back("Zynq PS memory controller does not implement ECC on LPDDR4X.");
+    data.push_back("Zion platform DDR4: NO hardware ECC support.");
+    data.push_back("Zynq PS memory controller does not implement ECC on DDR4.");
 
     // Check if EDAC module is loaded
     std::string edac = memReadFile("/sys/bus/platform/drivers/edac");
     if (!edac.empty()) {
         data.push_back("EDAC: " + edac);
     } else {
-        data.push_back("EDAC subsystem: not active (expected for LPDDR4X without ECC).");
+        data.push_back("EDAC subsystem: not active (expected for DDR4 without ECC).");
     }
 
     // Check kernel ECC support
@@ -345,7 +343,7 @@ TestOutput SystemMemoryTesting::testMemoryErrorCorrection()
     }
 
     data.push_back("NOTE: For ECC memory, use server-grade ARM platforms (e.g., ThunderX2, Altra).");
-    data.push_back("PASS: ECC check complete (non-ECC LPDDR4X confirmed).");
+    data.push_back("PASS: ECC check complete (non-ECC DDR4 confirmed).");
 
     {
         TestOutput _out;
@@ -366,7 +364,7 @@ TestOutput SystemMemoryTesting::testMemoryThermalBehavior()
     std::vector<std::string> data;
     bool passed = true;
 
-    data.push_back("Memory thermal behavior under load (Zion platform shared LPDDR4X/SoC die)");
+    data.push_back("Memory thermal behavior under load (Zion platform shared DDR4/SoC die)");
 
     // Baseline temperature
     long long tempBase = memReadInt("/sys/class/thermal/thermal_zone0/temp");
@@ -463,7 +461,7 @@ TestOutput SystemMemoryTesting::testRandomReadwritePerformance()
     double latNs = measureMemLatencyNs(64 * 1024 * 1024, 500000);
     data.push_back("Random read latency (DRAM region): " + std::to_string(latNs) + " ns");
 
-    // LPDDR4X typical random access latency: ~80–120 ns
+    // DDR4 typical random access latency: ~80–120 ns
     if (latNs > 0 && latNs > 500.0) {
         passed = false;
         data.push_back("FAIL: Random access latency > 500 ns — possible memory issue.");
