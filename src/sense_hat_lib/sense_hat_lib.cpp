@@ -65,7 +65,7 @@ static bool shPathExists(const std::string& p)
 static std::vector<std::string> shListIioDevices()
 {
     std::vector<std::string> devs;
-    const std::string base = "/sys/bus/iio/devices/";
+    const std::string base = hal::zynq::sysRoot() + "/bus/iio/devices/";
     DIR* d = opendir(base.c_str());
     if (!d) return devs;
     struct dirent* e;
@@ -104,6 +104,7 @@ TestOutput SenseHatTesting::testLedMatrix()
  */
 TestOutput SenseHatTesting::testTemperatureSensor()
 {
+    hal::Metrics metrics;
     std::vector<std::string> data;
     data.push_back("=== Sense HAT Temperature (HTS221 / IIO) ===");
 
@@ -124,6 +125,7 @@ TestOutput SenseHatTesting::testTemperatureSensor()
             double o = offs.empty()  ? 0.0 : std::stod(offs);
             double t = (r + o) * s;
             data.push_back("[PASS] HTS221 temperature: " + std::to_string(t) + " °C");
+            hal::report(metrics, "temperature_c", t);
             found = true;
         }
         data.push_back("[INFO] IIO device: " + dev);
@@ -142,6 +144,7 @@ TestOutput SenseHatTesting::testTemperatureSensor()
 
     {
         TestOutput _out;
+        _out.metrics = metrics;
         _out.status = hal::Status::PASS;
         _out.severity = hal::Severity::INFO;
         for (size_t _i = 0; _i < data.size(); ++_i)
@@ -155,6 +158,7 @@ TestOutput SenseHatTesting::testTemperatureSensor()
  */
 TestOutput SenseHatTesting::testHumiditySensor()
 {
+    hal::Metrics metrics;
     std::vector<std::string> data;
     data.push_back("=== Sense HAT Humidity (HTS221 / IIO) ===");
 
@@ -172,6 +176,7 @@ TestOutput SenseHatTesting::testHumiditySensor()
             double r = std::stod(raw);
             double s = scale.empty() ? 1.0 : std::stod(scale);
             data.push_back("[PASS] HTS221 humidity: " + std::to_string(r * s) + " %RH");
+            hal::report(metrics, "humidity_percent", r * s);
             found = true;
         }
         break;
@@ -182,6 +187,7 @@ TestOutput SenseHatTesting::testHumiditySensor()
 
     {
         TestOutput _out;
+        _out.metrics = metrics;
         _out.status = hal::Status::PASS;
         _out.severity = hal::Severity::INFO;
         for (size_t _i = 0; _i < data.size(); ++_i)
@@ -195,6 +201,7 @@ TestOutput SenseHatTesting::testHumiditySensor()
  */
 TestOutput SenseHatTesting::testPressureSensor()
 {
+    hal::Metrics metrics;
     std::vector<std::string> data;
     data.push_back("=== Sense HAT Pressure (LPS25H / IIO) ===");
 
@@ -213,6 +220,7 @@ TestOutput SenseHatTesting::testPressureSensor()
             double r = std::stod(raw);
             double s = scale.empty() ? 1.0 : std::stod(scale);
             data.push_back("[PASS] LPS25H pressure: " + std::to_string(r * s) + " kPa");
+            hal::report(metrics, "pressure_kpa", r * s);
             found = true;
         }
 
@@ -234,6 +242,7 @@ TestOutput SenseHatTesting::testPressureSensor()
 
     {
         TestOutput _out;
+        _out.metrics = metrics;
         _out.status = hal::Status::PASS;
         _out.severity = hal::Severity::INFO;
         for (size_t _i = 0; _i < data.size(); ++_i)
