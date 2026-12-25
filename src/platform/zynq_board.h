@@ -40,10 +40,12 @@ inline TestOutput skipped(const std::string& reason)
 }
 
 /** A verdict with the lines that led to it. */
-inline TestOutput verdict(bool passed, const std::vector<std::string>& lines)
+inline TestOutput verdict(bool passed, const std::vector<std::string>& lines, Metrics metrics = {})
 {
-    return makeOutput(passed ? Status::PASS : Status::FAIL,
-                      passed ? Severity::INFO : Severity::ERROR, lines);
+    TestOutput out = makeOutput(passed ? Status::PASS : Status::FAIL,
+                                passed ? Severity::INFO : Severity::ERROR, lines);
+    out.metrics = std::move(metrics);
+    return out;
 }
 
 /** First line of a file, or "" when it cannot be read. */
@@ -72,8 +74,15 @@ inline std::vector<std::string> listDir(const std::string& path)
     return names;
 }
 
+/** Where the readers below look; the host tests point it at a made-up tree. */
+inline std::string& sysRoot()
+{
+    static std::string root = "/sys";
+    return root;
+}
+
 /** True when the device tree says this is a Zynq UltraScale+ MPSoC. */
-inline bool isZynqMp(const std::string& sys = "/sys")
+inline bool isZynqMp(const std::string& sys = sysRoot())
 {
     std::ifstream file(sys + "/firmware/devicetree/base/compatible");
     std::string entry;
@@ -99,7 +108,7 @@ struct Sysmon {
  * Which rail a voltage channel measures depends on the kernel and the board,
  * so readings are reported as they are and not judged here.
  */
-inline Sysmon readSysmon(const std::string& sys = "/sys")
+inline Sysmon readSysmon(const std::string& sys = sysRoot())
 {
     Sysmon monitor;
     const std::string root = sys + "/bus/iio/devices";
@@ -142,7 +151,7 @@ inline Sysmon readSysmon(const std::string& sys = "/sys")
 }
 
 /** Hottest sysmon temperature in degrees C, or NaN when there is no sysmon. */
-inline double dieTemperatureC(const std::string& sys = "/sys")
+inline double dieTemperatureC(const std::string& sys = sysRoot())
 {
     double hottest = NAN;
     for (const auto& reading : readSysmon(sys).temperatures)
@@ -155,7 +164,7 @@ inline double dieTemperatureC(const std::string& sys = "/sys")
  * Power drawn by the Kria SOM in watts, from the INA260 on the carrier, or NaN
  * when the board has no such sensor.
  */
-inline double somPowerW(const std::string& sys = "/sys")
+inline double somPowerW(const std::string& sys = sysRoot())
 {
     const std::string root = sys + "/class/hwmon";
     for (const auto& device : listDir(root)) {

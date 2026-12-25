@@ -6,6 +6,7 @@
 #ifndef TEST_BASE_H
 #define TEST_BASE_H
 
+#include <cmath>
 #include <atomic>
 #include <chrono>
 #include <cstdint>
@@ -63,6 +64,24 @@ enum class Severity {
 };
 
 /// Output of a single test execution.
+/// Named numbers a test read, as charts and "name > number" conditions use them.
+using Metrics = std::map<std::string, Value>;
+
+/// Record a reading. -1 is how the module helpers say "not available".
+inline void report(Metrics& metrics, const std::string& name, double value)
+{
+    if (std::isfinite(value) && value != -1.0)
+        metrics[name] = value;
+}
+
+/// Record the highest of several readings (cores, zones, links).
+inline void reportPeak(Metrics& metrics, const std::string& name, double value)
+{
+    const auto it = metrics.find(name);
+    if (it == metrics.end() || std::get<double>(it->second) < value)
+        report(metrics, name, value);
+}
+
 struct TestOutput {
     Status status{Status::ERROR};
     Severity severity{Severity::INFO};
