@@ -130,7 +130,6 @@ DebugAndDevelopmentInterfaces::~DebugAndDevelopmentInterfaces()
  *     "jtag-generic" or PL fabric JTAG driver is loaded.
  *  2. CoreSight sysfs bus is available (a prerequisite for JTAG debug).
  *  3. debugfs mount is accessible (JTAG operation commonly requires debugfs).
- *  4. PL fabric-fuse driver is present (provides jtag-disable fuse readback on Orin).
  *
  * @return TestOutput with pass/fail and diagnostic data.
  */
@@ -161,27 +160,6 @@ TestOutput DebugAndDevelopmentInterfaces::testJtagInterface()
     if (!debugfsOk) {
         passed = false;
         data.push_back("FAIL: debugfs not accessible – required for JTAG runtime interaction.");
-    }
-
-    // 4. PL fabric-fuse driver (provides jtag_disable fuse readback)
-    bool fusePresent = isDir(OTP_FUSE_PATH);
-    data.push_back(std::string("PL fabric-fuse sysfs (") + OTP_FUSE_PATH + "): " + (fusePresent ? "present" : "not found"));
-    if (fusePresent) {
-        // Try to read the jtag_disable fuse if available
-        std::string jtagFuse = readLine(std::string(OTP_FUSE_PATH) + "/jtag_disable");
-        if (!jtagFuse.empty()) {
-            data.push_back("  jtag_disable fuse value: " + jtagFuse);
-            if (jtagFuse == "1") {
-                passed = false;
-                data.push_back("FAIL: JTAG is fuse-disabled on this device.");
-            } else {
-                data.push_back("  JTAG fuse: enabled (not blown).");
-            }
-        } else {
-            data.push_back("  jtag_disable fuse: (not readable via sysfs)");
-        }
-    } else {
-        data.push_back("  INFO: plio-fuse driver absent; fuse state unknown.");
     }
 
     // Overall verdict
@@ -238,7 +216,6 @@ TestOutput DebugAndDevelopmentInterfaces::testSerialWireDebug()
     // 3. Count CTI devices (Cross-Trigger Interface – needed for SWD halt/resume)
     int ctiCount = countMatchingEntries(CORESIGHT_BUS_PATH, "cti");
     data.push_back("CoreSight CTI devices found: " + std::to_string(ctiCount));
-    // Zion platform (Orin SoC) typically exposes 12+ CTI instances
     if (ctiCount == 0) {
         passed = false;
         data.push_back("FAIL: No CTI devices found – SWD halt/resume control unavailable.");
@@ -371,7 +348,7 @@ TestOutput DebugAndDevelopmentInterfaces::testDebugUart()
 /**
  * @brief Test the ARM CoreSight Trace Port (ETM/ETF/ETR/TPIU) on Zion platform.
  *
- * The Zion platform (Orin SoC) incorporates embedded CoreSight trace:
+ * The Zynq UltraScale+ incorporates embedded CoreSight trace:
  *  - ETM  (Embedded Trace Macrocell)  – one per CPU cluster / core
  *  - ETF  (Embedded Trace FIFO/buffer)
  *  - TPIU (Trace Port Interface Unit) – drives external trace connector
@@ -491,12 +468,12 @@ TestOutput DebugAndDevelopmentInterfaces::testTracePort()
  *  - /proc/sys/kernel/perf_event_paranoid   – access control level
  *  - /sys/bus/event_source/devices/         – PMU device enumeration
  *  - /sys/bus/event_source/devices/armv8_*  – ARM PMU
- *  - /sys/bus/event_source/devices/gpu_*    – GPU PMU (Ampere GPU on Orin)
+ *  - /sys/bus/event_source/devices/gpu_*    – GPU PMU, if the driver has one
  *
  * Checks:
  *  1. perf_event_paranoid is readable and not fully locked (!=3/-1 only in debug builds).
  *  2. At least one ARM PMU event source exists.
- *  3. Orin GPU PMU event source exists.
+ *  3. Any GPU PMU event source is counted.
  *  4. Number of hardware counters reported per PMU.
  *
  * @return TestOutput with pass/fail and diagnostic data.
@@ -547,7 +524,7 @@ TestOutput DebugAndDevelopmentInterfaces::testPerformanceCounters()
     std::sort(pmuDevices.begin(), pmuDevices.end());
     data.push_back("PMU event sources found: " + std::to_string(pmuDevices.size()));
 
-    // 3. Check for ARM PMU (armv8_pmuv3 or armv8_cortex_a78)
+    // 3. Check for ARM PMU (armv8_pmuv3 or armv8_cortex_a53)
     int armPmuCount = 0;
     int gpuPmuCount = 0;
     int softwarePmu = 0;
@@ -579,7 +556,7 @@ TestOutput DebugAndDevelopmentInterfaces::testPerformanceCounters()
 
     data.push_back("GPU/PL fabric PMU sources: " + std::to_string(gpuPmuCount));
     if (gpuPmuCount == 0)
-        data.push_back("  INFO: No GPU PMU enumerated (may require nvidia-query-resource-status driver).");
+        data.push_back("  INFO: No GPU PMU enumerated; the Mali-400 counters are not exposed through perf.");
 
     data.push_back("Software PMU sources: " + std::to_string(softwarePmu));
 
@@ -604,127 +581,10 @@ TestOutput DebugAndDevelopmentInterfaces::testPerformanceCounters()
     }
 }
 
-/**
- * @brief Test Debug Authentication mechanisms on Zion platform.
- *
- * Zion platform implements a hardware-enforced debug authentication system
- * controlled via OTP fuses and the PL fabric chip-id / otp driver.
- * The test checks:
- *  1. PL fabric-fuse sysfs driver is available.
- *  2. Key debug-authentication fuse values are readable:
- *       - production_mode  (0 = development, 1 = production)
- *       - jtag_disable     (1 = JTAG disabled by fuse)
- *       - odm_lock         (ODM production fuses locked)
- *  3. PL fabric chip-id is readable (identifies the SoC revision).
- *  4. debugfs is accessible (used by debug-auth kernel driver on Zion platform).
- *  5. /sys/kernel/debug is mounted with correct permissions.
- *  6. Secure boot status via /proc/device-tree/chosen/bootargs or plio-fuse.
- *
- * @return TestOutput with pass/fail and diagnostic data.
- */
+/** @brief Debug authentication, held in eFUSEs. */
 TestOutput DebugAndDevelopmentInterfaces::testDebugAuthentication()
 {
-    std::vector<std::string> data;
-    bool passed = true;
-
-    // 1. PL fabric-fuse driver availability
-    bool fusePresent = isDir(OTP_FUSE_PATH);
-    data.push_back(std::string("PL fabric-fuse sysfs: ") + (fusePresent ? "present" : "not found"));
-    if (!fusePresent) {
-        // Try alternative path used on older L4T/Orin BSPs
-        std::string altFusePath = "/sys/devices/platform/13800000.efuse";
-        bool altPresent = isDir(altFusePath);
-        if (!altPresent) {
-            altFusePath = "/sys/devices/3820000.efuse";
-            altPresent = isDir(altFusePath);
-        }
-        data.push_back(std::string("Alternate fuse sysfs: ") + (altPresent ? altFusePath : "not found"));
-        if (!altPresent) {
-            passed = false;
-            data.push_back("FAIL: PL fabric fuse driver not found – debug authentication state unreadable.");
-        }
-    }
-
-    // 2. Read key fuse values
-    struct FuseEntry
-    {
-        std::string name;
-        std::string path;
-        bool fatalIfMissing;
-    };
-    std::vector<FuseEntry> fuseEntries = {
-        {"production_mode", std::string(OTP_FUSE_PATH) + "/production_mode", false},
-        {"jtag_disable", std::string(OTP_FUSE_PATH) + "/jtag_disable", false},
-        {"odm_lock", std::string(OTP_FUSE_PATH) + "/odm_lock", false},
-        {"security_mode", std::string(OTP_FUSE_PATH) + "/security_mode", false},
-    };
-
-    for (const auto& fe : fuseEntries) {
-        std::string val = readLine(fe.path);
-        if (val.empty()) {
-            data.push_back("  fuse[" + fe.name + "]: (not readable)");
-            if (fe.fatalIfMissing) {
-                passed = false;
-                data.push_back("FAIL: Required fuse '" + fe.name + "' not readable.");
-            }
-        } else {
-            data.push_back("  fuse[" + fe.name + "]: " + val);
-        }
-    }
-
-    // 3. Chip-ID / SoC revision
-    // /sys/devices/platform/plio-fuse/chip_id or /proc/device-tree/compatible
-    std::string chipId = readLine(std::string(OTP_FUSE_PATH) + "/chip_id");
-    if (!chipId.empty()) {
-        data.push_back("PL fabric chip_id: " + chipId + " (expected: 0x23 / 35 = Orin)");
-    } else {
-        // Fallback: read from device-tree compatible
-        std::string dtcompat = readLine("/proc/device-tree/compatible");
-        if (!dtcompat.empty()) {
-            data.push_back("DT compatible: " + dtcompat);
-            if (dtcompat.find("orin") == std::string::npos && dtcompat.find("t234") == std::string::npos) {
-                data.push_back("  WARN: DT compatible does not mention Orin/T234.");
-            }
-        } else {
-            data.push_back("  INFO: chip_id and DT compatible not readable.");
-        }
-    }
-
-    // 4. debugfs accessible and writable
-    bool debugfsOk = isDir(DEBUGFS_PATH);
-    data.push_back(std::string("debugfs (") + DEBUGFS_PATH + "): " + (debugfsOk ? "accessible" : "not accessible"));
-    if (!debugfsOk) {
-        passed = false;
-        data.push_back("FAIL: debugfs not mounted – debug authentication kernel interface unavailable.");
-    } else {
-        // Check if plio-fuse debug entries are present under debugfs
-        std::string fusedebug = std::string(DEBUGFS_PATH) + "/otp";
-        data.push_back(std::string("  debugfs/otp: ") + (pathExists(fusedebug) ? "present" : "not found"));
-    }
-
-    // 5. Bootloader secure-boot status via /proc/device-tree/chosen
-    std::string secureboot = readLine("/proc/device-tree/chosen/secure-boot");
-    if (!secureboot.empty())
-        data.push_back("DT chosen/secure-boot: " + secureboot);
-    else
-        data.push_back("DT chosen/secure-boot: (not set)");
-
-    // 6. Check /proc/cmdline for relevant debug authentication tokens
-    std::string cmdline = readLine("/proc/cmdline");
-    if (!cmdline.empty()) {
-        bool hasDebugAuth = cmdline.find("debug") != std::string::npos;
-        data.push_back("Kernel cmdline debug tokens: " + std::string(hasDebugAuth ? "present" : "none"));
-    }
-
-    data.push_back(std::string("Debug authentication test: ") + (passed ? "PASS" : "FAIL"));
-    {
-        TestOutput _out;
-        _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("the debug authentication state is in eFUSEs and CSU registers that Linux does not expose");
 }
 
 /**

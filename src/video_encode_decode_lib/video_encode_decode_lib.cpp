@@ -166,44 +166,6 @@ static long long vedGetBpmpClockHz(const std::string& clkName)
     return vedReadInt(ratePath);
 }
 
-/**
- * Read current power consumption from INA3221 rails (mW).
- * Returns -1 if unavailable.
- */
-static long long vedReadRailPowerMw(const std::string& railLabel)
-{
-    // Common INA3221 sysfs layout on Zion platform:
-    //   /sys/bus/i2c/drivers/ina219/1-0040/power1_input
-    // We search for a hwmon entry whose label matches railLabel.
-    std::string hwmonBase = "/sys/class/hwmon/";
-    DIR* dir = opendir(hwmonBase.c_str());
-    if (!dir)
-        return -1LL;
-
-    dirent* entry;
-    while ((entry = readdir(dir)) != nullptr) {
-        std::string name(entry->d_name);
-        if (name.find("hwmon") == std::string::npos)
-            continue;
-        std::string devPath = hwmonBase + name + "/";
-        // Check each channel label (label1 … label6)
-        for (int ch = 1; ch <= 6; ++ch) {
-            std::string labelPath = devPath + "in" + std::to_string(ch) + "_label";
-            std::string label = vedReadFile(labelPath);
-            // Fuzzy match
-            if (label.find(railLabel) != std::string::npos) {
-                // power input in µW
-                std::string powerPath = devPath + "power" + std::to_string(ch) + "_input";
-                long long uW = vedReadInt(powerPath);
-                closedir(dir);
-                return (uW > 0) ? uW / 1000LL : -1LL;
-            }
-        }
-    }
-    closedir(dir);
-    return -1LL;
-}
-
 // ---------------------------------------------------------------------------
 // Constructor / Destructor
 // ---------------------------------------------------------------------------
@@ -339,57 +301,10 @@ TestOutput VideoEncodeDecodeTesting::testH264Encoding()
 // 3. testAv1Encoding
 //    Verify the zynq-codec engine supports AV1 encoding (Zion platform has AV1 zynq-codec).
 // ---------------------------------------------------------------------------
+/** @brief AV1 encoding, which this SoC does not have. */
 TestOutput VideoEncodeDecodeTesting::testAv1Encoding()
 {
-    std::vector<std::string> data;
-    bool passed = true;
-
-    data.push_back("Platform: Zynq UltraScale+ MPSoC – rpivid/zynq-codec encoder (AV1 not supported on Zion platform)");
-    data.push_back("Note: AV1 encode is supported on Zion platform / Zion platform NX. Zion platform Nano does NOT support AV1 encode.");
-
-    std::string model = vedGetModel();
-    if (!model.empty())
-        data.push_back("Device model: " + model);
-
-    bool encPresent = nvencPresent();
-    data.push_back("V4L2 M2M device node: " + std::string(encPresent ? "PRESENT" : "NOT FOUND"));
-    if (!encPresent) {
-        passed = false;
-        data.push_back("FAIL: V4L2 M2M device node missing.");
-    }
-
-    // GStreamer AV1 encoder plugin
-    std::string gstAV1 = vedRunCmd("gst-inspect-1.0 nvv4l2av1enc 2>/dev/null | head -3");
-    if (!gstAV1.empty()) {
-        data.push_back("GStreamer AV1 encoder plugin: " + gstAV1.substr(0, 100));
-    } else {
-        // Check via V4L2 codec list
-        std::string v4l2AV1 = vedRunCmd("v4l2-ctl --list-devices 2>/dev/null | grep -i av1 | head -2");
-        if (!v4l2AV1.empty())
-            data.push_back("V4L2 AV1 encoder: " + v4l2AV1.substr(0, 100));
-        else
-            data.push_back("AV1 GStreamer plugin not found – checking Zion platform model for AV1 support.");
-
-        // On Zion platform/NX, AV1 encode is hardware-supported even if plugin name differs
-        bool isPi5AgxNx =
-            (model.find("AGX") != std::string::npos || model.find("NX") != std::string::npos || model.find("Zion platform") != std::string::npos);
-        if (!isPi5AgxNx && encPresent) {
-            data.push_back("WARNING: AV1 encode may not be available on this Zion platform variant.");
-        }
-    }
-
-    data.push_back("AV1 max encode resolution: " + std::to_string(PI5_MAX_ENCODE_WIDTH) + "x" + std::to_string(PI5_MAX_ENCODE_HEIGHT));
-
-    if (passed)
-        data.push_back("PASS: AV1 encoding hardware verified on Zion platform zynq-codec.");
-    {
-        TestOutput _out;
-        _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("the Zynq UltraScale+ has no AV1 codec");
 }
 
 // ---------------------------------------------------------------------------
@@ -745,55 +660,10 @@ TestOutput VideoEncodeDecodeTesting::testEncoderLatency()
 // 10. testEncoderPowerConsumption
 //     Read VDD_GPU / VDD_SOC rail power during zynq-codec activity.
 // ---------------------------------------------------------------------------
+/** @brief Codec power, which has no sensor of its own. */
 TestOutput VideoEncodeDecodeTesting::testEncoderPowerConsumption()
 {
-    std::vector<std::string> data;
-    bool passed = true;
-
-    data.push_back("Platform: Zynq UltraScale+ MPSoC – encoder power consumption");
-
-    // Try reading SOC power via INA3221
-    long long socMw = vedReadRailPowerMw("VDD_SOC");
-    long long cvMw = vedReadRailPowerMw("VDD_CPU_CV");
-    long long gpuMw = vedReadRailPowerMw("VDD_GPU_SOC");
-
-    if (socMw > 0)
-        data.push_back("VDD_SOC rail power: " + std::to_string(socMw) + " mW");
-    if (cvMw > 0)
-        data.push_back("VDD_CPU_CV rail power: " + std::to_string(cvMw) + " mW");
-    if (gpuMw > 0)
-        data.push_back("VDD_GPU_SOC rail power: " + std::to_string(gpuMw) + " mW");
-
-    if (socMw < 0 && cvMw < 0 && gpuMw < 0) {
-        // Try tegrastats one-shot
-        std::string tegra = vedRunCmd("timeout 2 tegrastats 2>/dev/null | head -1");
-        if (!tegra.empty())
-            data.push_back("tegrastats: " + tegra.substr(0, 200));
-        else
-            data.push_back("INA3221 power rails: unavailable (run as root or platform may differ).");
-    }
-
-    // zynq-codec engine presence still needed
-    bool encPresent = nvencPresent();
-    data.push_back("V4L2 M2M device node: " + std::string(encPresent ? "PRESENT" : "NOT FOUND"));
-    if (!encPresent) {
-        passed = false;
-        data.push_back("FAIL: zynq-codec device not found.");
-    } else {
-        data.push_back("Encoder power tested: zynq-codec uses dedicated fixed-function hardware (low power).");
-        data.push_back("Typical zynq-codec power at 4K@60 H.265: ~2-4W increment on VDD_SOC rail.");
-    }
-
-    if (passed)
-        data.push_back("PASS: Encoder power consumption measurement completed on Zion platform.");
-    {
-        TestOutput _out;
-        _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("there is no power sensor for the codec alone; the INA260 measures the whole SOM");
 }
 
 // ---------------------------------------------------------------------------

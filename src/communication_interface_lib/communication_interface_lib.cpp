@@ -1660,7 +1660,7 @@ TestOutput CommunicationInterfaceTesting::testI2cClockStretching()
 
     if (!found) {
         data.push_back("[INFO] Zion platform PL fabric I2C master handles clock stretching automatically");
-        data.push_back("[INFO] SCL low timeout configurable via nvidia,timeout-dt property");
+        data.push_back("[INFO] SCL low timeout depends on the I2C controller driver");
         data.push_back("[PASS] Clock stretching supported by hardware design");
     }
 

@@ -30,11 +30,13 @@ add_zynq_check(storage storage_lib storage_lib storage_lib.h StorageTesting
 add_zynq_check(reliability reliability_lib reliability_lib reliability_lib.h ReliabilityTesting
     testBurninTesting)
 add_zynq_check(vision_accelerator vision_accelerator_lib vision_accelerator_lib vision_accelerator_lib.h VisionAcceleratorTesting
-    testDualVectorProcessingUnits testVectorCoresInEachVpu testVliwSlots testScalarExecutionUnits testImageProcessingPipelines testPvaPowerConsumption)
+    testDualVectorProcessingUnits testVectorCoresInEachVpu testVliwSlots testScalarExecutionUnits testImageProcessingPipelines testPvaPowerConsumption
+    test5dimensionalAddressing test16HardwareChannelsPerEngine)
 add_zynq_check(camera_interfaces camera_interfaces_lib camera_interfaces_lib camera_interfaces_lib.h CameraInterfacesTesting
-    testAllCsi2LanesFunctionality testCsi2DphyOperation testCsi2CphyOperation testVirtualChannelSupport testCameraClockGeneration testIspPipelineProcessing testDemosaicing)
+    testAllCsi2LanesFunctionality testCsi2DphyOperation testCsi2CphyOperation testVirtualChannelSupport testCameraClockGeneration testIspPipelineProcessing testDemosaicing
+    testAutoExposure testAutoWhiteBalance testAutoFocus testLensShadingCorrection testNoiseReduction testEdgeEnhancement testColorCorrectionMatrix testGammaCorrection)
 add_zynq_check(debug_and_development_interfaces debug_and_development_interfaces debug_and_development_interfaces debug_and_development_interfaces.h DebugAndDevelopmentInterfaces
-    )
+    testDebugAuthentication)
 add_zynq_check(display_interfaces display_interfaces display_interfaces display_interfaces.h DisplayInterfaces
     testVariousResolutions testVariousRefreshRates testHdrSupport)
 add_zynq_check(environmental environmental_lib environmental_lib environmental_lib.h EnvironmentalTesting
@@ -58,7 +60,7 @@ add_zynq_check(system_integration system_integration_lib system_integration_lib 
 add_zynq_check(usb usb_lib usb_lib usb_lib.h UsbTesting
     )
 add_zynq_check(video_encode_decode video_encode_decode_lib video_encode_decode_lib video_encode_decode_lib.h VideoEncodeDecodeTesting
-    )
+    testAv1Encoding testEncoderPowerConsumption)
 add_zynq_check(watchdog_and_reset watchdog_and_reset_lib watchdog_and_reset_lib watchdog_and_reset_lib.h WatchdogAndResetTesting
     testPoweronReset testThermalReset testResetReasonLogging)
 add_zynq_check(imu imu_lib imu_lib imu_lib.h ImuTesting)

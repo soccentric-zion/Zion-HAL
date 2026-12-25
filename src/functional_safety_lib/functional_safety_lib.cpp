@@ -4,7 +4,7 @@
  *        Zion platform is a commercial SBC and is NOT rated for automotive ASIL-D or
  *        IEC 61508 SIL-3.  These tests document the available safety-relevant
  *        features (watchdog, ECC proxy, thermal shutdown, PMIC brownout) and
- *        map Jetson-specific tests (lockstep CPU, ASIL rails) to Zion platform equivalents.
+ *        map automotive tests (lockstep CPU, ASIL rails) to Zion platform equivalents.
  * @author sandesh ghimire
  * @copyright (C) Lucid Motors
  */

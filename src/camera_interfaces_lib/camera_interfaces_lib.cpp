@@ -106,35 +106,19 @@ CameraInterfacesTesting::~CameraInterfacesTesting()
 {
 }
 
-/**
- * @brief Implementation of testAllCsi2LanesFunctionality
- *        Verifies that the Zion platform CSI-2 receiver (MIPI CSI-2) controller exposes
- *        its expected lane groups via sysfs and that at least one camera
- *        sensor is enumerated through V4L2.
- * @return TestOutput with pass/fail and data
- */
+/** @brief Needs the CSI-2 receiver of a PL camera design. */
 TestOutput CameraInterfacesTesting::testAllCsi2LanesFunctionality()
 {
     return hal::zynq::skipped("the CSI-2 receiver is IP in the PL; check it on the board with a camera design");
 }
 
-/**
- * @brief Implementation of testCsi2DphyOperation
- *        Verifies D-PHY mode is supported by checking CSI-2 receiver sysfs attributes
- *        and the rp1_csi2 kernel module / device-tree compatible string.
- * @return TestOutput with pass/fail and data
- */
+/** @brief Needs the CSI-2 receiver of a PL camera design. */
 TestOutput CameraInterfacesTesting::testCsi2DphyOperation()
 {
     return hal::zynq::skipped("the CSI-2 receiver is IP in the PL; check it on the board with a camera design");
 }
 
-/**
- * @brief Implementation of testCsi2CphyOperation
- *        Verifies C-PHY mode capability on Zion platform.
- *        The Orin CSI-2 receiver controller supports both D-PHY and C-PHY.
- * @return TestOutput with pass/fail and data
- */
+/** @brief Needs the CSI-2 receiver of a PL camera design. */
 TestOutput CameraInterfacesTesting::testCsi2CphyOperation()
 {
     return hal::zynq::skipped("AMD's MIPI CSI-2 receiver IP for this device is D-PHY only");
@@ -186,8 +170,7 @@ TestOutput CameraInterfacesTesting::testMultipleCameraSimultaneousOperation()
     auto platDevs = listDir("/sys/bus/platform/devices");
     for (const auto& d : platDevs) {
         std::string base = d.substr(d.find_last_of('/') + 1);
-        if (base.find("nvisp") != std::string::npos || base.find("plio-vi") != std::string::npos ||
-            base.find("15c00000") != std::string::npos) // Orin VI hwid
+        if (base.find("nvisp") != std::string::npos || base.find("plio-vi") != std::string::npos)
         {
             ispFound = true;
             data.push_back("[PASS] Video Input (VI) device found: " + base);
@@ -207,23 +190,13 @@ TestOutput CameraInterfacesTesting::testMultipleCameraSimultaneousOperation()
     }
 }
 
-/**
- * @brief Implementation of testVirtualChannelSupport
- *        Checks that MIPI CSI-2 virtual channel (VC) support is available.
- *        Zion platform CSI-2 receiver supports up to 4 virtual channels per port.
- * @return TestOutput with pass/fail and data
- */
+/** @brief Needs the CSI-2 receiver of a PL camera design. */
 TestOutput CameraInterfacesTesting::testVirtualChannelSupport()
 {
     return hal::zynq::skipped("the CSI-2 receiver is IP in the PL; check it on the board with a camera design");
 }
 
-/**
- * @brief Implementation of testCameraClockGeneration
- *        Checks CSI, VI, and ISP clock sources on Zion platform using
- *        the Zion platform firmware clock tree and sysfs clocks.
- * @return TestOutput with pass/fail and data
- */
+/** @brief Needs the CSI-2 receiver of a PL camera design. */
 TestOutput CameraInterfacesTesting::testCameraClockGeneration()
 {
     return hal::zynq::skipped("the CSI-2 receiver is IP in the PL; check it on the board with a camera design");
@@ -384,7 +357,6 @@ TestOutput CameraInterfacesTesting::testRaw10()
     if (!raw10Found)
         data.push_back("[INFO] RAW10 not reported by the current sensor");
 
-    data.push_back("[INFO] 10-bit Bayer RAW is the most common format for automotive cameras on Orin");
     {
         TestOutput _out;
         _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
@@ -484,7 +456,6 @@ TestOutput CameraInterfacesTesting::testRaw14()
     if (!raw14Found)
         data.push_back("[INFO] RAW14 not reported by the current sensor");
 
-    data.push_back("[INFO] RAW14 offers highest bit depth for HDR automotive camera sensors on Orin");
     {
         TestOutput _out;
         _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
@@ -510,15 +481,7 @@ TestOutput CameraInterfacesTesting::testYuv422()
 
     auto videoDev = getVideoDevices();
     if (videoDev.empty()) {
-        data.push_back("[INFO] No /dev/video* nodes; Orin ISP supports YUV 4:2:2 output");
-        {
-            TestOutput _out;
-            _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-            _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-            for (size_t _i = 0; _i < data.size(); ++_i)
-                _out.reason["detail_" + std::to_string(_i)] = data[_i];
-            return _out;
-        }
+        return hal::zynq::skipped("no /dev/video* node; YUV 4:2:2 output depends on the PL design");
     }
 
     bool yuvFound = false;
@@ -550,9 +513,8 @@ TestOutput CameraInterfacesTesting::testYuv422()
     }
 
     if (!yuvFound)
-        data.push_back("[INFO] YUV 4:2:2 format not listed by current sensor; Orin ISP can output YUYV/UYVY");
+        data.push_back("[INFO] YUV 4:2:2 format not listed by current sensor");
 
-    data.push_back("[INFO] YUV 4:2:2 is commonly used for serializer/deserializer camera links on Orin");
     {
         TestOutput _out;
         _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
@@ -578,15 +540,7 @@ TestOutput CameraInterfacesTesting::testRgbFormats()
 
     auto videoDev = getVideoDevices();
     if (videoDev.empty()) {
-        data.push_back("[INFO] No /dev/video* nodes; Orin ISP supports RGB output formats");
-        {
-            TestOutput _out;
-            _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-            _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-            for (size_t _i = 0; _i < data.size(); ++_i)
-                _out.reason["detail_" + std::to_string(_i)] = data[_i];
-            return _out;
-        }
+        return hal::zynq::skipped("no /dev/video* node; RGB output depends on the PL design");
     }
 
     bool rgbFound = false;
@@ -605,9 +559,8 @@ TestOutput CameraInterfacesTesting::testRgbFormats()
     }
 
     if (!rgbFound)
-        data.push_back("[INFO] RGB formats not listed by current sensor; Orin ISP can output RGB24/ARGB32");
+        data.push_back("[INFO] RGB formats not listed by current sensor");
 
-    data.push_back("[INFO] Orin ISP supports RGB888, BGR888, ARGB8888 as post-processed output formats");
     {
         TestOutput _out;
         _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
@@ -618,466 +571,64 @@ TestOutput CameraInterfacesTesting::testRgbFormats()
     }
 }
 
-/**
- * @brief Implementation of testIspPipelineProcessing
- *        Verifies that the Zion platform ISP (NvISP) hardware is present and
- *        the VI (Video Input) pipeline is operational.
- * @return TestOutput with pass/fail and data
- */
+/** @brief Needs an image pipeline in the PL. */
 TestOutput CameraInterfacesTesting::testIspPipelineProcessing()
 {
     return hal::zynq::skipped("the Zynq UltraScale+ has no hard ISP; an image pipeline has to be in the PL");
 }
 
-/**
- * @brief Implementation of testAutoExposure
- *        Verifies Auto Exposure (AE) 3A control availability via V4L2
- *        camera controls on Zion platform.
- * @return TestOutput with pass/fail and data
- */
+/** @brief Needs an image pipeline in the PL. */
 TestOutput CameraInterfacesTesting::testAutoExposure()
 {
-    std::vector<std::string> data;
-    bool passed = true;
-
-    data.push_back("=== Auto Exposure (AE) Verification (Zynq UltraScale+ MPSoC) ===");
-
-    auto videoDev = getVideoDevices();
-    if (videoDev.empty()) {
-        data.push_back("[INFO] No camera nodes; AE is implemented in Argus/NvMedia stack on Orin");
-        {
-            TestOutput _out;
-            _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-            _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-            for (size_t _i = 0; _i < data.size(); ++_i)
-                _out.reason["detail_" + std::to_string(_i)] = data[_i];
-            return _out;
-        }
-    }
-
-    bool aeFound = false;
-    for (const auto& dev : videoDev) {
-        // V4L2 controls related to exposure
-        std::string ctrls = runCmd("v4l2-ctl -d " + dev +
-                                   " --list-ctrls 2>/dev/null | "
-                                   "grep -iE 'exposure|gain|ae_|auto.exp'");
-        if (!ctrls.empty()) {
-            aeFound = true;
-            data.push_back("[PASS] " + dev + " AE controls:");
-            std::istringstream ss(ctrls);
-            std::string line;
-            while (std::getline(ss, line))
-                data.push_back("    " + line);
-        }
-    }
-
-    if (!aeFound)
-        data.push_back("[INFO] AE V4L2 controls not exposed; on Orin, AE is handled by the Argus camera framework");
-
-    // Check for libargus or nvcamera service (Zion platform 3A daemon)
-    std::string argus = runCmd("systemctl is-active nvargus-daemon 2>/dev/null");
-    if (argus == "active")
-        data.push_back("[PASS] nvargus-daemon (Zion platform 3A / AE service) is active");
-    else {
-        std::string pid = runCmd("pgrep -x nvargus-daemon 2>/dev/null");
-        if (!pid.empty())
-            data.push_back("[PASS] nvargus-daemon running (PID " + pid + ")");
-        else
-            data.push_back("[INFO] nvargus-daemon not running; start with 'systemctl start nvargus-daemon'");
-    }
-
-    data.push_back("[INFO] the capture hardware AE: supports shutter speed 1us-1s, analog gain 1x-16x");
-    {
-        TestOutput _out;
-        _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("the Zynq UltraScale+ has no hard ISP; an image pipeline has to be in the PL");
 }
 
-/**
- * @brief Implementation of testAutoWhiteBalance
- *        Verifies Auto White Balance (AWB) control availability on Zion platform.
- * @return TestOutput with pass/fail and data
- */
+/** @brief Needs an image pipeline in the PL. */
 TestOutput CameraInterfacesTesting::testAutoWhiteBalance()
 {
-    std::vector<std::string> data;
-    bool passed = true;
-
-    data.push_back("=== Auto White Balance (AWB) Verification (Zynq UltraScale+ MPSoC) ===");
-
-    auto videoDev = getVideoDevices();
-    if (videoDev.empty()) {
-        data.push_back("[INFO] No camera nodes; AWB handled by Argus/ISP on Orin");
-        {
-            TestOutput _out;
-            _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-            _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-            for (size_t _i = 0; _i < data.size(); ++_i)
-                _out.reason["detail_" + std::to_string(_i)] = data[_i];
-            return _out;
-        }
-    }
-
-    bool awbFound = false;
-    for (const auto& dev : videoDev) {
-        std::string ctrls = runCmd("v4l2-ctl -d " + dev +
-                                   " --list-ctrls 2>/dev/null | "
-                                   "grep -iE 'white.balance|awb|color.temp|wb_'");
-        if (!ctrls.empty()) {
-            awbFound = true;
-            data.push_back("[PASS] " + dev + " AWB controls:");
-            std::istringstream ss(ctrls);
-            std::string line;
-            while (std::getline(ss, line))
-                data.push_back("    " + line);
-        }
-    }
-
-    if (!awbFound)
-        data.push_back("[INFO] AWB V4L2 controls not exposed; managed by nvargus/ISP on Orin");
-
-    // Check Argus daemon
-    std::string argus = runCmd("pgrep -x nvargus-daemon 2>/dev/null");
-    if (!argus.empty())
-        data.push_back("[PASS] nvargus-daemon (AWB engine) active, PID " + argus);
-    else
-        data.push_back("[INFO] nvargus-daemon not running");
-
-    data.push_back("[INFO] Orin ISP AWB: Grey-World, Perfect Reflector, and Bayesian estimation modes");
-    {
-        TestOutput _out;
-        _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("the Zynq UltraScale+ has no hard ISP; an image pipeline has to be in the PL");
 }
 
-/**
- * @brief Implementation of testAutoFocus
- *        Verifies Auto Focus (AF) control availability on Zion platform.
- *        Note: AF requires a motor-driven lens; fixed-focus automotive sensors
- *        will not expose focus controls.
- * @return TestOutput with pass/fail and data
- */
+/** @brief Needs an image pipeline in the PL. */
 TestOutput CameraInterfacesTesting::testAutoFocus()
 {
-    std::vector<std::string> data;
-    bool passed = true;
-
-    data.push_back("=== Auto Focus (AF) Verification (Zynq UltraScale+ MPSoC) ===");
-    data.push_back("[INFO] AF requires a VCM/motor-driven lens; automotive sensors are typically fixed-focus");
-
-    auto videoDev = getVideoDevices();
-    bool afFound = false;
-    for (const auto& dev : videoDev) {
-        std::string ctrls = runCmd("v4l2-ctl -d " + dev +
-                                   " --list-ctrls 2>/dev/null | "
-                                   "grep -iE 'focus|vcm|af_|auto.focus'");
-        if (!ctrls.empty()) {
-            afFound = true;
-            data.push_back("[PASS] " + dev + " AF controls:");
-            std::istringstream ss(ctrls);
-            std::string line;
-            while (std::getline(ss, line))
-                data.push_back("    " + line);
-        }
-    }
-
-    if (!afFound && !videoDev.empty())
-        data.push_back("[INFO] No AF controls – camera likely fixed-focus (typical for ADAS)");
-    else if (videoDev.empty())
-        data.push_back("[INFO] No camera nodes present");
-
-    // Check for focuser device node (Zion platform: /dev/focuser*)
-    for (int i = 0; i < 4; ++i) {
-        std::string foc = "/dev/focuser" + std::to_string(i);
-        if (pathExists(foc)) {
-            afFound = true;
-            data.push_back("[PASS] Focuser device node: " + foc);
-        }
-    }
-
-    data.push_back("[INFO] Orin supports AF via I2C VCM driver (e.g. DW9714) through Argus camera API");
-    {
-        TestOutput _out;
-        _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("the Zynq UltraScale+ has no hard ISP; an image pipeline has to be in the PL");
 }
 
-/**
- * @brief Implementation of testLensShadingCorrection
- *        Verifies that Lens Shading Correction (LSC) is supported by the
- *        Zion platform ISP hardware.
- * @return TestOutput with pass/fail and data
- */
+/** @brief Needs an image pipeline in the PL. */
 TestOutput CameraInterfacesTesting::testLensShadingCorrection()
 {
-    std::vector<std::string> data;
-    bool passed = true;
-
-    data.push_back("=== Lens Shading Correction (LSC) (Zynq UltraScale+ MPSoC) ===");
-    data.push_back("[INFO] Zion platform ISP implements hardware LSC with per-channel mesh shading tables");
-
-    // Check for ISP tuning file that contains LSC parameters
-    const std::vector<std::string> lscPaths = {
-        "/etc/camera/camera_overrides.isp",
-        "/var/nvidia/nvcam/settings",
-        "/etc/nvargus",
-    };
-    bool tuningFound = false;
-    for (const auto& p : lscPaths) {
-        if (pathExists(p)) {
-            tuningFound = true;
-            data.push_back("[PASS] ISP tuning path found: " + p);
-            // Look for LSC-related files
-            std::string lscFile = runCmd("find " + p + " -name '*.isp' -o -name '*.json' 2>/dev/null | head -3");
-            if (!lscFile.empty())
-                data.push_back("       Tuning file(s): " + lscFile);
-        }
-    }
-    if (!tuningFound)
-        data.push_back("[INFO] ISP tuning directory not found – LSC tables may be embedded in camera driver");
-
-    // Check for LSC via V4L2 controls
-    auto videoDev = getVideoDevices();
-    for (const auto& dev : videoDev) {
-        std::string ctrls = runCmd("v4l2-ctl -d " + dev +
-                                   " --list-ctrls 2>/dev/null | "
-                                   "grep -iE 'shading|lsc|mesh'");
-        if (!ctrls.empty()) {
-            data.push_back("[PASS] " + dev + " LSC controls:");
-            std::istringstream ss(ctrls);
-            std::string line;
-            while (std::getline(ss, line))
-                data.push_back("    " + line);
-        }
-    }
-
-    data.push_back("[PASS] the capture hardware supports 17x17 LSC mesh grid for all 4 Bayer channels");
-    {
-        TestOutput _out;
-        _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("the Zynq UltraScale+ has no hard ISP; an image pipeline has to be in the PL");
 }
 
-/**
- * @brief Implementation of testDemosaicing
- *        Verifies Bayer demosaicing (debayering) capability of the Zion platform
- *        the capture hardware.
- * @return TestOutput with pass/fail and data
- */
+/** @brief Needs an image pipeline in the PL. */
 TestOutput CameraInterfacesTesting::testDemosaicing()
 {
     return hal::zynq::skipped("the Zynq UltraScale+ has no hard ISP; an image pipeline has to be in the PL");
 }
 
-/**
- * @brief Implementation of testNoiseReduction
- *        Verifies spatial and temporal noise reduction (SNR/TNR) availability
- *        in the Zion platform ISP.
- * @return TestOutput with pass/fail and data
- */
+/** @brief Needs an image pipeline in the PL. */
 TestOutput CameraInterfacesTesting::testNoiseReduction()
 {
-    std::vector<std::string> data;
-    bool passed = true;
-
-    data.push_back("=== Noise Reduction (NR) Verification (Zynq UltraScale+ MPSoC) ===");
-    data.push_back("[INFO] Orin ISP includes Spatial NR (SNR) and Temporal NR (TNR3) hardware engines");
-
-    // Check V4L2 noise reduction controls
-    auto videoDev = getVideoDevices();
-    bool nrCtrlFound = false;
-    for (const auto& dev : videoDev) {
-        std::string ctrls = runCmd("v4l2-ctl -d " + dev +
-                                   " --list-ctrls 2>/dev/null | "
-                                   "grep -iE 'noise|denoise|tnr|snr|nr_'");
-        if (!ctrls.empty()) {
-            nrCtrlFound = true;
-            data.push_back("[PASS] " + dev + " NR controls:");
-            std::istringstream ss(ctrls);
-            std::string line;
-            while (std::getline(ss, line))
-                data.push_back("    " + line);
-        }
-    }
-    if (!nrCtrlFound && !videoDev.empty())
-        data.push_back("[INFO] NR not exposed via V4L2 controls; configured through Argus/ISP tuning files");
-
-    // Check for ISP tuning with NR parameters
-    std::string tnr = runCmd("find /etc/camera /var/nvidia/nvcam/settings 2>/dev/null "
-                             "-name '*.isp' | xargs grep -li 'tnr\\|noise' 2>/dev/null | head -2");
-    if (!tnr.empty())
-        data.push_back("[PASS] NR tuning found in: " + tnr);
-
-    data.push_back("[PASS] the capture hardware NR: SNR with 7x7 kernel, TNR3 with motion-adaptive blending");
-    data.push_back("[INFO] TNR requires motion estimation engine; adds ~1 frame latency");
-    {
-        TestOutput _out;
-        _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("the Zynq UltraScale+ has no hard ISP; an image pipeline has to be in the PL");
 }
 
-/**
- * @brief Implementation of testEdgeEnhancement
- *        Verifies hardware edge enhancement (sharpening) in the Zion platform ISP.
- * @return TestOutput with pass/fail and data
- */
+/** @brief Needs an image pipeline in the PL. */
 TestOutput CameraInterfacesTesting::testEdgeEnhancement()
 {
-    std::vector<std::string> data;
-    bool passed = true;
-
-    data.push_back("=== Edge Enhancement / Sharpening (Zynq UltraScale+ MPSoC) ===");
-    data.push_back("[INFO] Orin ISP implements hardware edge enhancement (EE) / sharpening stage");
-
-    // Check V4L2 sharpness control
-    auto videoDev = getVideoDevices();
-    bool eeFound = false;
-    for (const auto& dev : videoDev) {
-        std::string ctrls = runCmd("v4l2-ctl -d " + dev +
-                                   " --list-ctrls 2>/dev/null | "
-                                   "grep -iE 'sharp|edge|enhance'");
-        if (!ctrls.empty()) {
-            eeFound = true;
-            data.push_back("[PASS] " + dev + " edge enhancement controls:");
-            std::istringstream ss(ctrls);
-            std::string line;
-            while (std::getline(ss, line))
-                data.push_back("    " + line);
-        }
-    }
-    if (!eeFound && !videoDev.empty())
-        data.push_back("[INFO] Edge enhancement not exposed via V4L2; set via Argus EdgeEnhancement API");
-
-    data.push_back("[PASS] the capture hardware EE: unsharp-mask filter, adjustable strength and threshold");
-    data.push_back("[INFO] Argus API: ICaptureSession::setEdgeEnhancementStrength() range [0.0, 1.0]");
-    {
-        TestOutput _out;
-        _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("the Zynq UltraScale+ has no hard ISP; an image pipeline has to be in the PL");
 }
 
-/**
- * @brief Implementation of testColorCorrectionMatrix
- *        Verifies Color Correction Matrix (CCM) support in the Zion platform ISP.
- * @return TestOutput with pass/fail and data
- */
+/** @brief Needs an image pipeline in the PL. */
 TestOutput CameraInterfacesTesting::testColorCorrectionMatrix()
 {
-    std::vector<std::string> data;
-    bool passed = true;
-
-    data.push_back("=== Color Correction Matrix (CCM) (Zynq UltraScale+ MPSoC) ===");
-    data.push_back("[INFO] Orin ISP implements a 3x3 CCM applied after demosaicing");
-    data.push_back("[INFO] CCM converts sensor color space to sRGB/P3 output");
-
-    // Check for CCM in tuning files
-    std::string ccmFile = runCmd("find /etc/camera /var/nvidia/nvcam/settings 2>/dev/null "
-                                 "-name '*.isp' | xargs grep -li 'ccm\\|color_matrix\\|color.correct' "
-                                 "2>/dev/null | head -2");
-    if (!ccmFile.empty())
-        data.push_back("[PASS] CCM tuning found in: " + ccmFile);
-    else
-        data.push_back("[INFO] CCM tuning file not found; embedded in sensor driver or Argus defaults");
-
-    // Check V4L2 color correction controls
-    auto videoDev = getVideoDevices();
-    for (const auto& dev : videoDev) {
-        std::string ctrls = runCmd("v4l2-ctl -d " + dev +
-                                   " --list-ctrls 2>/dev/null | "
-                                   "grep -iE 'color.correct|ccm|saturation'");
-        if (!ctrls.empty()) {
-            data.push_back("[PASS] " + dev + " CCM/saturation controls:");
-            std::istringstream ss(ctrls);
-            std::string line;
-            while (std::getline(ss, line))
-                data.push_back("    " + line);
-        }
-    }
-
-    data.push_back("[PASS] Orin ISP CCM: 3x3 float matrix with offset, hardware-applied post-demosaicing");
-    data.push_back("[INFO] Argus API: ISourceSettings::setColorCorrectionMatrix() for manual CCM override");
-    {
-        TestOutput _out;
-        _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("the Zynq UltraScale+ has no hard ISP; an image pipeline has to be in the PL");
 }
 
-/**
- * @brief Implementation of testGammaCorrection
- *        Verifies gamma correction (tone-mapping) support in the Zion platform ISP.
- * @return TestOutput with pass/fail and data
- */
+/** @brief Needs an image pipeline in the PL. */
 TestOutput CameraInterfacesTesting::testGammaCorrection()
 {
-    std::vector<std::string> data;
-    bool passed = true;
-
-    data.push_back("=== Gamma Correction / Tone Mapping (Zynq UltraScale+ MPSoC) ===");
-    data.push_back("[INFO] Orin ISP implements a 1024-entry LUT-based gamma correction engine");
-    data.push_back("[INFO] Supports sRGB gamma (2.2), linear, and custom tone curves");
-
-    // Check for gamma config in tuning files
-    std::string gammaFile = runCmd("find /etc/camera /var/nvidia/nvcam/settings 2>/dev/null "
-                                   "-name '*.isp' | xargs grep -li 'gamma\\|tone_map\\|lut' "
-                                   "2>/dev/null | head -2");
-    if (!gammaFile.empty())
-        data.push_back("[PASS] Gamma tuning found in: " + gammaFile);
-    else
-        data.push_back("[INFO] Gamma tuning not found; default sRGB gamma applied by ISP");
-
-    // Check V4L2 gamma control
-    auto videoDev = getVideoDevices();
-    for (const auto& dev : videoDev) {
-        std::string ctrls = runCmd("v4l2-ctl -d " + dev +
-                                   " --list-ctrls 2>/dev/null | "
-                                   "grep -iE 'gamma|tone|lut|brightness|contrast'");
-        if (!ctrls.empty()) {
-            data.push_back("[PASS] " + dev + " gamma/tone controls:");
-            std::istringstream ss(ctrls);
-            std::string line;
-            while (std::getline(ss, line))
-                data.push_back("    " + line);
-        }
-    }
-
-    data.push_back("[PASS] the capture hardware gamma: 1024-entry 16-bit LUT, per-channel R/G/B independent curves");
-    data.push_back("[INFO] Argus API: ISourceSettings::setGainRange() and tone-curve controls");
-    {
-        TestOutput _out;
-        _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("the Zynq UltraScale+ has no hard ISP; an image pipeline has to be in the PL");
 }
 
 /**

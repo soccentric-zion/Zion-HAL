@@ -416,56 +416,16 @@ TestOutput VisionAcceleratorTesting::testPvaPowerConsumption()
     return hal::zynq::skipped("Zynq UltraScale+ has no vision processor; a DPU exists only when the PL design provides one");
 }
 
-/**
- * @brief 5-dimensional addressing (N/A on Zion platform) — DMA multi-dim stride proxy.
- * @details Jetson PVA DMA supports 5D addressing (N/C/D/H/W strides).
- *          Zion platform DMA4 supports 2D stride (rows × cols).  Documents limitation.
- */
+/** @brief Vision processor DMA, not present on this SoC. */
 TestOutput VisionAcceleratorTesting::test5dimensionalAddressing()
 {
-    std::vector<std::string> data;
-    data.push_back("=== 5D Addressing (Zion platform DMA4 2D stride proxy) ===");
-    data.push_back("[INFO] Jetson PVA DMA supports N/C/D/H/W 5D addressing; Zion platform DMA4 = 2D");
-    data.push_back("[INFO] Zion platform DMA4: src_inc, src_width, dst_inc, dst_width (2D scatter-gather)");
-
-    std::string dmaInfo = vaRunCmd(
-        "ls /sys/bus/platform/devices/ 2>/dev/null | grep -i 'dma\\|dma4' | head -3");
-    data.push_back(dmaInfo.empty() ? "[INFO] DMA4 platform entries not found"
-                                   : "[INFO] DMA platform devices: " + dmaInfo);
-
-    {
-        TestOutput _out;
-        _out.status = hal::Status::PASS;
-        _out.severity = hal::Severity::INFO;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("there is no vision processor DMA engine on the Zynq UltraScale+");
 }
 
-/**
- * @brief 16 hardware DMA channels per engine (Zion platform DMA4 has 8 channels per SoC block).
- */
+/** @brief Vision processor DMA, not present on this SoC. */
 TestOutput VisionAcceleratorTesting::test16HardwareChannelsPerEngine()
 {
-    std::vector<std::string> data;
-    data.push_back("=== 16 HW DMA Channels (Zion platform DMA4 8-ch proxy) ===");
-    data.push_back("[INFO] Jetson PVA DMA engines have 16 hw channels; Zion platform DMA4 has 8 channels");
-
-    std::string dmaChans = vaRunCmd(
-        "cat /sys/kernel/debug/dma_api/num_allocs 2>/dev/null");
-    data.push_back(dmaChans.empty() ? "[INFO] DMA channel debug not accessible (need root)"
-                                    : "[INFO] DMA alloc count: " + dmaChans);
-
-    data.push_back("[INFO] Zynq PS DMA4: 8 channels @ 400 MHz, 32-bit address, 128-bit bus");
-    {
-        TestOutput _out;
-        _out.status = hal::Status::PASS;
-        _out.severity = hal::Severity::INFO;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("there is no vision processor DMA engine on the Zynq UltraScale+");
 }
 
 /**

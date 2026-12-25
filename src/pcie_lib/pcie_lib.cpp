@@ -892,7 +892,6 @@ TestOutput PcieTesting::testSecondaryPcieLinkTraining()
     int totalSecondary = 0;
 
     data.push_back("=== Secondary PCIe Link Training (Zion platform) ===");
-    data.push_back("[INFO] Orin has up to 5 independent PCIe root port controllers");
 
     for (const auto& device : devices) {
         // BDF format: DDDD:BB:DD.F - extract bus number (BB, hex)
@@ -960,8 +959,7 @@ TestOutput PcieTesting::testSecondaryPcieLinkTraining()
 /**
  * @brief Implementation of testPcieX4Bandwidth
  * @details Enumerates all PCIe devices running at x4 or wider lane width and
- *          reports theoretical bandwidth.  Zion platform AGX supports PCIe Gen3 x4
- *          on one controller providing ~8 GB/s.
+ *          reports theoretical bandwidth.  Gen3 x4 gives about 8 GB/s.
  * @return TestOutput with pass/fail and data
  */
 TestOutput PcieTesting::testPcieX4Bandwidth()

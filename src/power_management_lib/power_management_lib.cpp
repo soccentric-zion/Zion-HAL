@@ -2,7 +2,7 @@
  * @file power_management_lib.cpp
  * @brief Implementation file for PowerManagementTesting class — Zynq UltraScale+ MPSoC
  *        Rails are read from the AMS system monitor and SOM power from the INA260.
- *        No 12V ASIL rails (Jetson concept). No battery. 5V supply rail only.
+ *        No 12V ASIL rails. No battery. 5V supply rail only.
  * @author sandesh ghimire
  * @copyright (C) SOCCENTRIC LLC */
 
@@ -287,7 +287,7 @@ TestOutput PowerManagementTesting::testPowerButtonFunctionality()
 
 // ---------------------------------------------------------------------------
 // 8. test12vAsilQsLRail
-//    Zion platform does NOT have 12V ASIL rails (Jetson-specific concept).
+//    Zion platform does NOT have 12V ASIL rails.
 // ---------------------------------------------------------------------------
 TestOutput PowerManagementTesting::test12vAsilQsLRail()
 {
