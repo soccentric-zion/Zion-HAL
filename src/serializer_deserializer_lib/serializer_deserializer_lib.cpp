@@ -2,7 +2,7 @@
  * @file serializer_deserializer_lib.cpp
  * @brief SerDes tests for Zynq UltraScale+ MPSoC.
  *        Zion platform has no dedicated automotive SerDes (GMSL/FPD-Link/MIPI CSI-2 HS).
- *        CSI-2 camera links use the built-in Unicam controller.  These tests
+ *        CSI-2 camera links use a receiver in the PL.  These tests
  *        check CSI-2 link state via V4L2/media-ctl, I2C sub-device enumeration,
  *        and basic data-integrity validation via CRC on received frames.
  *        External GMSL-2 deserializers (MAX96724/DS90UB954) may be present on
@@ -12,6 +12,7 @@
  */
 
 #include "serializer_deserializer_lib.h"
+#include "platform/zynq_board.h"
 #include "../platform_zynq.h"
 
 #include <array>
@@ -71,57 +72,14 @@ SerializerDeserializerTesting::~SerializerDeserializerTesting()
 }
 
 /**
- * @brief Verify CSI-2 serialization path (Unicam + camera sensor).
- * @details Checks that the Zion platform Unicam CSI-2 receiver is bound and that
+ * @brief Verify CSI-2 serialization path (CSI-2 receiver + camera sensor).
+ * @details Checks that the Zion platform CSI-2 receiver CSI-2 receiver is bound and that
  *          at least one V4L2 camera device is present, indicating a camera
  *          serializer (image sensor) is connected and serializing data.
  */
 TestOutput SerializerDeserializerTesting::testSerializationFunctionality()
 {
-    std::vector<std::string> data;
-    data.push_back("=== CSI-2 Serialization (Zion platform Unicam) ===");
-
-    // Unicam CSI-2 receiver (built-in deserializer)
-    bool unicamFound = false;
-    std::string unicamPath = serRunCmd(
-        "ls /sys/bus/platform/devices/ 2>/dev/null | grep -i 'unicam\\|csi' | head -2");
-    if (!unicamPath.empty())
-    {
-        data.push_back("[PASS] Unicam CSI-2 platform device: " + unicamPath);
-        unicamFound = true;
-    }
-    else
-    {
-        data.push_back("[INFO] Unicam platform device not found by name; checking module");
-        std::string mod = serRunCmd("grep -c '^unicam ' /proc/modules 2>/dev/null");
-        if (mod == "1") { unicamFound = true; data.push_back("[PASS] unicam module loaded"); }
-    }
-
-    // V4L2 camera devices (camera sensor = serializer endpoint)
-    std::string videoDevs = serRunCmd("ls /dev/video* 2>/dev/null");
-    data.push_back(videoDevs.empty() ? "[INFO] No /dev/video* devices found (no camera connected)"
-                                     : "[PASS] Camera V4L2 devices: " + videoDevs);
-
-    // Media controller
-    std::string mediaDev = serRunCmd("ls /dev/media* 2>/dev/null");
-    data.push_back(mediaDev.empty() ? "[INFO] No /dev/media* found"
-                                    : "[PASS] Media controller: " + mediaDev);
-
-    // Check for external GMSL-2 deserializer (MAX96724) on I2C-1
-    std::string gmslAddr = serRunCmd(
-        "i2cdetect -y 1 2>/dev/null | grep -o ' 27\\| 28\\| 2c\\| 2d'");
-    data.push_back(gmslAddr.empty() ? "[INFO] No known GMSL-2 deserializer address on I2C-1"
-                                    : "[PASS] GMSL-2 compatible address on I2C-1: " + gmslAddr);
-
-    {
-        TestOutput _out;
-        const bool _ok = unicamFound || !videoDevs.empty();
-        _out.status = _ok ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = _ok ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("the CSI-2 receiver is IP in the PL; check it on the board with a camera design");
 }
 
 /**
@@ -176,29 +134,7 @@ TestOutput SerializerDeserializerTesting::testDataIntegrity()
  */
 TestOutput SerializerDeserializerTesting::testLinkSpeed()
 {
-    std::vector<std::string> data;
-    data.push_back("=== CSI-2 Link Speed (Zion platform Unicam) ===");
-
-    std::string fmt = serRunCmd("v4l2-ctl --device /dev/video0 --get-fmt-video 2>/dev/null | head -5");
-    data.push_back(fmt.empty() ? "[INFO] v4l2-ctl not available or no camera"
-                               : "[INFO] V4L2 format:\n" + fmt);
-
-    // media-ctl pipeline
-    std::string pipe = serRunCmd("media-ctl -p 2>/dev/null | grep -A2 'CSI-2\\|csi2\\|unicam' | head -6");
-    data.push_back(pipe.empty() ? "[INFO] media-ctl not available or no CSI-2 pipeline"
-                                : "[PASS] CSI-2 pipeline:\n" + pipe);
-
-    // CSI-2 D-PHY lane speed: Zion platform Unicam supports up to 1 Gbps/lane x 4 lanes = 4 Gbps
-    data.push_back("[INFO] Zion platform Unicam: D-PHY max 1 Gbps/lane, up to 4 lanes = 4 Gbps aggregate");
-
-    {
-        TestOutput _out;
-        _out.status = hal::Status::PASS;
-        _out.severity = hal::Severity::INFO;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("the CSI-2 receiver is IP in the PL; check it on the board with a camera design");
 }
 
 /**
@@ -206,28 +142,7 @@ TestOutput SerializerDeserializerTesting::testLinkSpeed()
  */
 TestOutput SerializerDeserializerTesting::testErrorDetection()
 {
-    std::vector<std::string> data;
-    data.push_back("=== CSI-2 Error Detection (Zion platform Unicam) ===");
-
-    // Unicam error stats in dmesg
-    std::string crcErr = serRunCmd("dmesg 2>/dev/null | grep -c -i 'unicam.*crc\\|csi.*error\\|unicam.*err'");
-    data.push_back(crcErr == "0" ? "[PASS] No CSI-2/Unicam CRC errors in dmesg"
-                                 : "[WARN] CSI-2 error events: " + crcErr);
-
-    // V4L2 event errors
-    std::string v4lErr = serRunCmd("dmesg 2>/dev/null | grep -c -i 'v4l2.*error\\|video.*error'");
-    data.push_back(v4lErr == "0" ? "[PASS] No V4L2 errors in dmesg"
-                                 : "[WARN] V4L2 errors: " + v4lErr);
-
-    data.push_back("[INFO] MIPI CSI-2 D-PHY has built-in ECC (1-bit correction, 2-bit detection)");
-    {
-        TestOutput _out;
-        _out.status = hal::Status::PASS;
-        _out.severity = hal::Severity::INFO;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("the CSI-2 receiver is IP in the PL; check it on the board with a camera design");
 }
 
 /**
@@ -235,33 +150,7 @@ TestOutput SerializerDeserializerTesting::testErrorDetection()
  */
 TestOutput SerializerDeserializerTesting::testDeserializationFunctionality()
 {
-    std::vector<std::string> data;
-    data.push_back("=== CSI-2 Deserialization (Zion platform Unicam) ===");
-
-    // Check Unicam platform driver is bound
-    std::string unicamBound = serRunCmd(
-        "ls /sys/bus/platform/drivers/ 2>/dev/null | grep -i unicam");
-    data.push_back(unicamBound.empty() ? "[INFO] unicam platform driver not found"
-                                       : "[PASS] Unicam driver: " + unicamBound);
-
-    // Check V4L2 subdevice (camera sensor = serializer; Unicam = deserializer)
-    std::string subdev = serRunCmd("ls /dev/v4l-subdev* 2>/dev/null");
-    data.push_back(subdev.empty() ? "[INFO] No V4L2 sub-devices found"
-                                  : "[PASS] V4L2 sub-devices: " + subdev);
-
-    // Check libcamera for Pi camera module
-    std::string lcCams = serRunCmd("libcamera-hello --list-cameras 2>/dev/null | head -5");
-    data.push_back(lcCams.empty() ? "[INFO] No libcamera cameras found"
-                                  : "[PASS] libcamera cameras:\n" + lcCams);
-
-    {
-        TestOutput _out;
-        _out.status = hal::Status::PASS;
-        _out.severity = hal::Severity::INFO;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("the CSI-2 receiver is IP in the PL; check it on the board with a camera design");
 }
 
 /**
@@ -269,75 +158,17 @@ TestOutput SerializerDeserializerTesting::testDeserializationFunctionality()
  */
 TestOutput SerializerDeserializerTesting::testClockRecovery()
 {
-    std::vector<std::string> data;
-    data.push_back("=== CDR / CSI-2 Clock Recovery (Zion platform Unicam) ===");
-    data.push_back("[INFO] CSI-2 D-PHY embeds clock in differential pair (lane 0)");
-    data.push_back("[INFO] No software-readable CDR lock register on Zion platform Unicam");
-
-    // Check camera clock source
-    std::string camClk = serRunCmd(
-        "grep -i 'cam.*clk\\|csi.*clock\\|mclk' /proc/device-tree/aliases 2>/dev/null");
-    data.push_back(camClk.empty() ? "[INFO] No camera clock alias in DT"
-                                  : "[INFO] Camera clock alias: " + camClk);
-
-    // Zion platform uses 24 MHz XTAL as camera MCLK source
-    std::string mclk = serRunCmd("vcgencmd measure_clock core 2>/dev/null");
-    data.push_back("[INFO] vcgencmd core clock: " + (mclk.empty() ? "N/A" : mclk));
-    data.push_back("[INFO] Camera MCLK = 24 MHz from XTAL; link clock embedded in D-PHY");
-
-    {
-        TestOutput _out;
-        _out.status = hal::Status::PASS;
-        _out.severity = hal::Severity::INFO;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("the CSI-2 receiver is IP in the PL; check it on the board with a camera design");
 }
 
 /**
  * @brief Verify multi-stream (virtual channel) support on CSI-2.
- * @details Zion platform Unicam supports MIPI CSI-2 virtual channels (VC0–VC3).
+ * @details Zion platform CSI-2 receiver supports MIPI CSI-2 virtual channels (VC0–VC3).
  *          Tests check media-ctl pipeline for multiple virtual channel pads.
  */
 TestOutput SerializerDeserializerTesting::testMultistreamSupport()
 {
-    std::vector<std::string> data;
-    data.push_back("=== CSI-2 Multi-Stream / Virtual Channels (Zion platform Unicam) ===");
-    data.push_back("[INFO] Zion platform Unicam: MIPI CSI-2 D-PHY, 4 virtual channels (VC0–VC3)");
-
-    // media-ctl: count pads associated with csi/unicam
-    std::string padCount = serRunCmd(
-        "media-ctl -p 2>/dev/null | grep -c 'MIPI CSI-2\\|unicam\\|csi2'");
-    data.push_back("[INFO] CSI-2 media-ctl entities: " + padCount);
-
-    // Check for multicamera support via libcamera
-    std::string cams = serRunCmd("libcamera-hello --list-cameras 2>/dev/null");
-    if (!cams.empty())
-    {
-        int camCount = 0;
-        std::istringstream ss(cams);
-        std::string line;
-        while (std::getline(ss, line))
-            if (line.find("Available cameras") != std::string::npos ||
-                line.find("camera") != std::string::npos)
-                camCount++;
-        data.push_back("[INFO] libcamera camera enumeration result: " + std::to_string(camCount) + " line(s)");
-    }
-    else
-    {
-        data.push_back("[INFO] libcamera not available or no cameras connected");
-    }
-
-    data.push_back("[INFO] For multi-stream (GMSL-2) use MAX96724 deser + imx390 sensors on VC0–3");
-    {
-        TestOutput _out;
-        _out.status = hal::Status::PASS;
-        _out.severity = hal::Severity::INFO;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("the CSI-2 receiver is IP in the PL; check it on the board with a camera design");
 }
 
 /**
