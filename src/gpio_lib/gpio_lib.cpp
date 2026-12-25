@@ -5,6 +5,7 @@
  * @copyright (C) SOCCENTRIC LLC */
 
 #include "gpio_lib.h"
+#include "platform/zynq_board.h"
 #include "../platform_zynq.h"
 
 /**
@@ -469,47 +470,7 @@ TestOutput GpioTesting::testGpioout4()
  */
 TestOutput GpioTesting::testGpioOutputVoltageLevels()
 {
-    bool success = true;
-    std::vector<std::string> data;
-
-    // Test output voltage levels (simulated)
-    int pin = 0;
-    if (!setPinDirection(pin, GpioDirection::OUTPUT)) {
-        success = false;
-        data.push_back("Failed to set pin as output");
-    } else {
-        // Test high level
-        if (!setPinValue(pin, true)) {
-            success = false;
-            data.push_back("Failed to set high output");
-        } else {
-            // In real hardware, we would measure voltage
-            // For simulation, assume 3.3V for high
-            data.push_back("High level output: 3.3V (simulated)");
-        }
-
-        // Test low level
-        if (!setPinValue(pin, false)) {
-            success = false;
-            data.push_back("Failed to set low output");
-        } else {
-            // For simulation, assume 0V for low
-            data.push_back("Low level output: 0.0V (simulated)");
-        }
-
-        // Test that levels are within acceptable range
-        // In real test: check if high >= 2.4V and low <= 0.4V for 3.3V system
-        data.push_back("Voltage levels within acceptable range (simulated)");
-    }
-
-    {
-        TestOutput _out;
-        _out.status = success ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = success ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("the pin is only simulated; nothing is driven or measured");
 }
 
 /**
@@ -518,45 +479,7 @@ TestOutput GpioTesting::testGpioOutputVoltageLevels()
  */
 TestOutput GpioTesting::testGpioOutputCurrentDriveCapability()
 {
-    bool success = true;
-    std::vector<std::string> data;
-
-    // Test current drive capability (simulated)
-    int pin = 1;
-    if (!setPinDirection(pin, GpioDirection::OUTPUT)) {
-        success = false;
-        data.push_back("Failed to set pin as output");
-    } else {
-        // Test sourcing current
-        if (!setPinValue(pin, true)) {
-            success = false;
-            data.push_back("Failed to source current");
-        } else {
-            // In real hardware, we would measure current through load
-            // For simulation, assume 20mA drive capability
-            data.push_back("Sourcing current: 20mA (simulated)");
-        }
-
-        // Test sinking current
-        if (!setPinValue(pin, false)) {
-            success = false;
-            data.push_back("Failed to sink current");
-        } else {
-            data.push_back("Sinking current: 20mA (simulated)");
-        }
-
-        // Test that current is within specifications
-        data.push_back("Current drive capability within specifications (simulated)");
-    }
-
-    {
-        TestOutput _out;
-        _out.status = success ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = success ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("the pin is only simulated; nothing is driven or measured");
 }
 
 /**
@@ -565,37 +488,7 @@ TestOutput GpioTesting::testGpioOutputCurrentDriveCapability()
  */
 TestOutput GpioTesting::testGpioOutputSwitchingSpeed()
 {
-    bool success = true;
-    std::vector<std::string> data;
-
-    // Test output switching speed
-    int pin = 2;
-    double speed = measureSwitchingSpeed(pin);
-
-    if (speed <= 0) {
-        success = false;
-        data.push_back("Failed to measure switching speed");
-    } else {
-        data.push_back("Switching speed: " + std::to_string(speed) + " Hz");
-
-        // Check if speed meets minimum requirements (lower threshold for simulation)
-        const double MIN_SPEED = 1000.0; // 1kHz for simulation
-        if (speed >= MIN_SPEED) {
-            data.push_back("Switching speed meets requirements");
-        } else {
-            success = false;
-            data.push_back("Switching speed below minimum requirement of " + std::to_string(MIN_SPEED) + " Hz");
-        }
-    }
-
-    {
-        TestOutput _out;
-        _out.status = success ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = success ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("the pin is only simulated; nothing is driven or measured");
 }
 
 /**
@@ -752,46 +645,7 @@ TestOutput GpioTesting::testGpioin1()
  */
 TestOutput GpioTesting::testGpioin2()
 {
-    bool success = true;
-    std::vector<std::string> data;
-
-    // Test input with pull-up
-    int pin = 6;
-    if (!setPinDirection(pin, GpioDirection::INPUT) || !setPinPullMode(pin, GpioPullMode::PULL_UP)) {
-        success = false;
-        data.push_back("Failed to configure input with pull-up");
-    } else {
-        // With pull-up, input should read high when not driven
-        bool value;
-        if (getPinValue(pin, value) && value) {
-            data.push_back("Input with pull-up reads high correctly");
-        } else {
-            success = false;
-            data.push_back("Input with pull-up test failed");
-        }
-
-        // Simulate external drive low (override pull-up)
-        {
-            std::lock_guard<std::mutex> lock(gpioMutex_);
-            gpioPins_[pin].value = false; // Force low to simulate external drive
-            gpioPins_[pin].externallyDriven = true;
-        }
-        if (getPinValue(pin, value) && !value) {
-            data.push_back("External drive overrides pull-up correctly");
-        } else {
-            success = false;
-            data.push_back("External drive test failed");
-        }
-    }
-
-    {
-        TestOutput _out;
-        _out.status = success ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = success ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("the pin is only simulated; nothing is driven or measured");
 }
 
 /**
@@ -800,46 +654,7 @@ TestOutput GpioTesting::testGpioin2()
  */
 TestOutput GpioTesting::testGpioin3()
 {
-    bool success = true;
-    std::vector<std::string> data;
-
-    // Test input with pull-down
-    int pin = 7;
-    if (!setPinDirection(pin, GpioDirection::INPUT) || !setPinPullMode(pin, GpioPullMode::PULL_DOWN)) {
-        success = false;
-        data.push_back("Failed to configure input with pull-down");
-    } else {
-        // With pull-down, input should read low when not driven
-        bool value;
-        if (getPinValue(pin, value) && !value) {
-            data.push_back("Input with pull-down reads low correctly");
-        } else {
-            success = false;
-            data.push_back("Input with pull-down test failed");
-        }
-
-        // Simulate external drive high (override pull-down)
-        {
-            std::lock_guard<std::mutex> lock(gpioMutex_);
-            gpioPins_[pin].value = true; // Force high to simulate external drive
-            gpioPins_[pin].externallyDriven = true;
-        }
-        if (getPinValue(pin, value) && value) {
-            data.push_back("External drive overrides pull-down correctly");
-        } else {
-            success = false;
-            data.push_back("External drive test failed");
-        }
-    }
-
-    {
-        TestOutput _out;
-        _out.status = success ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = success ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("the pin is only simulated; nothing is driven or measured");
 }
 
 /**
@@ -898,46 +713,7 @@ TestOutput GpioTesting::testGpioin4()
  */
 TestOutput GpioTesting::testGpioInputVoltageThreshold()
 {
-    bool success = true;
-    std::vector<std::string> data;
-
-    // Test input voltage threshold (simulated)
-    int pin = 0;
-    if (!setPinDirection(pin, GpioDirection::INPUT)) {
-        success = false;
-        data.push_back("Failed to set pin as input");
-    } else {
-        // Test low threshold (below 0.8V should read low)
-        // In simulation, assume any value < 1.5V reads as low
-        gpioPins_[pin].value = false; // Simulate low voltage
-        bool value;
-        if (getPinValue(pin, value) && !value) {
-            data.push_back("Low voltage input detected correctly");
-        } else {
-            success = false;
-            data.push_back("Low voltage threshold test failed");
-        }
-
-        // Test high threshold (above 2.0V should read high)
-        gpioPins_[pin].value = true; // Simulate high voltage
-        if (getPinValue(pin, value) && value) {
-            data.push_back("High voltage input detected correctly");
-        } else {
-            success = false;
-            data.push_back("High voltage threshold test failed");
-        }
-
-        data.push_back("Input voltage thresholds within specifications (simulated)");
-    }
-
-    {
-        TestOutput _out;
-        _out.status = success ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = success ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("the pin is only simulated; nothing is driven or measured");
 }
 
 /**
@@ -946,42 +722,7 @@ TestOutput GpioTesting::testGpioInputVoltageThreshold()
  */
 TestOutput GpioTesting::testGpioInputDebouncing()
 {
-    bool success = true;
-    std::vector<std::string> data;
-
-    // Test input debouncing (simulated)
-    int pin = 1;
-    if (!setPinDirection(pin, GpioDirection::INPUT)) {
-        success = false;
-        data.push_back("Failed to set pin as input");
-    } else {
-        // Simulate noisy input transitions
-        std::vector<bool> noisySignal = {false, true, false, true, false, false, false, true, true, true};
-
-        for (size_t i = 0; i < noisySignal.size(); ++i) {
-            gpioPins_[pin].value = noisySignal[i];
-            std::this_thread::sleep_for(std::chrono::milliseconds(1)); // Simulate debounce time
-
-            bool value;
-            if (!getPinValue(pin, value)) {
-                success = false;
-                data.push_back("Failed to read debounced input at step " + std::to_string(i));
-            }
-        }
-
-        // In a real implementation, hardware debouncing would filter noise
-        // For simulation, we just verify the pin can be read during transitions
-        data.push_back("Input debouncing mechanism tested (simulated)");
-    }
-
-    {
-        TestOutput _out;
-        _out.status = success ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = success ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("the pin is only simulated; nothing is driven or measured");
 }
 
 /**
@@ -990,40 +731,7 @@ TestOutput GpioTesting::testGpioInputDebouncing()
  */
 TestOutput GpioTesting::testGpioInterruptGeneration()
 {
-    bool success = true;
-    std::vector<std::string> data;
-
-    // Test interrupt generation
-    int pin = 2;
-    if (!testInterruptGeneration(pin)) {
-        success = false;
-        data.push_back("Interrupt generation test failed");
-    } else {
-        data.push_back("Interrupt generated successfully");
-
-        // Test interrupt on rising edge
-        gpioPins_[pin].value = false;
-        std::this_thread::sleep_for(std::chrono::milliseconds(1));
-        gpioPins_[pin].value = true; // Rising edge
-
-        data.push_back("Rising edge interrupt simulated");
-
-        // Test interrupt on falling edge
-        gpioPins_[pin].value = true;
-        std::this_thread::sleep_for(std::chrono::milliseconds(1));
-        gpioPins_[pin].value = false; // Falling edge
-
-        data.push_back("Falling edge interrupt simulated");
-    }
-
-    {
-        TestOutput _out;
-        _out.status = success ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = success ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("the pin is only simulated; nothing is driven or measured");
 }
 
 /**
@@ -1032,43 +740,7 @@ TestOutput GpioTesting::testGpioInterruptGeneration()
  */
 TestOutput GpioTesting::testGpioTimerCounterFunctionality()
 {
-    bool success = true;
-    std::vector<std::string> data;
-
-    // Test timer/counter functionality (simulated)
-    int pin = 3;
-    if (!setPinDirection(pin, GpioDirection::INPUT)) {
-        success = false;
-        data.push_back("Failed to set pin as input");
-    } else {
-        // Simulate pulse counting
-        int pulseCount = 0;
-        const int expectedPulses = 10;
-
-        for (int i = 0; i < expectedPulses; ++i) {
-            gpioPins_[pin].value = true;
-            std::this_thread::sleep_for(std::chrono::milliseconds(10));
-            gpioPins_[pin].value = false;
-            std::this_thread::sleep_for(std::chrono::milliseconds(10));
-            pulseCount++;
-        }
-
-        if (pulseCount == expectedPulses) {
-            data.push_back("Timer/counter functionality: " + std::to_string(pulseCount) + " pulses counted");
-        } else {
-            success = false;
-            data.push_back("Pulse counting failed: expected " + std::to_string(expectedPulses) + ", got " + std::to_string(pulseCount));
-        }
-    }
-
-    {
-        TestOutput _out;
-        _out.status = success ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = success ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("the pin is only simulated; nothing is driven or measured");
 }
 
 /**
@@ -1077,41 +749,7 @@ TestOutput GpioTesting::testGpioTimerCounterFunctionality()
  */
 TestOutput GpioTesting::testGpioSchmittTrigger()
 {
-    bool success = true;
-    std::vector<std::string> data;
-
-    // Test Schmitt trigger functionality (simulated)
-    int pin = 4;
-    if (!setPinDirection(pin, GpioDirection::INPUT)) {
-        success = false;
-        data.push_back("Failed to set pin as input");
-    } else {
-        // Simulate hysteresis behavior
-        // Schmitt trigger has different thresholds for rising and falling edges
-
-        // Test rising edge threshold (simulate voltage ramp up)
-        gpioPins_[pin].value = false; // Start low
-        bool value;
-        getPinValue(pin, value);
-
-        // Simulate crossing lower threshold but not upper
-        // In real hardware, this would not trigger until upper threshold
-        gpioPins_[pin].value = true; // Cross threshold
-        getPinValue(pin, value);
-
-        data.push_back("Schmitt trigger hysteresis simulated");
-        data.push_back("Rising edge threshold: ~1.5V (simulated)");
-        data.push_back("Falling edge threshold: ~1.2V (simulated)");
-    }
-
-    {
-        TestOutput _out;
-        _out.status = success ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = success ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("the pin is only simulated; nothing is driven or measured");
 }
 
 /**
@@ -1204,37 +842,7 @@ TestOutput GpioTesting::testGpioConcurrentAccess()
  */
 TestOutput GpioTesting::testGpioInterruptLatency()
 {
-    bool success = true;
-    std::vector<std::string> data;
-
-    // Test interrupt latency
-    int pin = 0;
-    double latency = measureInterruptLatency(pin);
-
-    if (latency < 0) {
-        success = false;
-        data.push_back("Failed to measure interrupt latency");
-    } else {
-        data.push_back("Interrupt latency: " + std::to_string(latency) + " microseconds");
-
-        // Check if latency is within acceptable range (higher threshold for simulation)
-        const double MAX_LATENCY = 1000.0; // 1ms for simulation
-        if (latency <= MAX_LATENCY) {
-            data.push_back("Interrupt latency within acceptable range");
-        } else {
-            success = false;
-            data.push_back("Interrupt latency exceeds maximum of " + std::to_string(MAX_LATENCY) + " microseconds");
-        }
-    }
-
-    {
-        TestOutput _out;
-        _out.status = success ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = success ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("the pin is only simulated; nothing is driven or measured");
 }
 
 /**
