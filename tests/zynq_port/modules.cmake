@@ -53,7 +53,7 @@ add_zynq_check(serializer_deserializer serializer_deserializer_lib serializer_de
 add_zynq_check(software_interface software_interface_lib software_interface_lib software_interface_lib.h SoftwareInterfaceTesting
     testCudaRuntime testTensorrtInference testVpi testCudnnLibrary testMultimediaApi)
 add_zynq_check(system_integration system_integration_lib system_integration_lib system_integration_lib.h SystemIntegrationTesting
-    testMultimodalAiWorkloads testSensorFusionPipeline)
+    testMultimodalAiWorkloads testSensorFusionPipeline testAutonomousDrivingStack)
 add_zynq_check(usb usb_lib usb_lib usb_lib.h UsbTesting
     )
 add_zynq_check(video_encode_decode video_encode_decode_lib video_encode_decode_lib video_encode_decode_lib.h VideoEncodeDecodeTesting

@@ -315,32 +315,7 @@ TestOutput SystemIntegrationTesting::testMultimodalAiWorkloads()
  */
 TestOutput SystemIntegrationTesting::testAutonomousDrivingStack()
 {
-    std::vector<std::string> data;
-    data.push_back("=== Autonomous Driving Stack (Zion platform proxy) ===");
-    data.push_back("[INFO] Zion platform supports autonomous stack via ROS2 Humble / the Yocto image");
-
-    // ROS2
-    std::string ros = siRunCmd("ros2 --version 2>/dev/null");
-    data.push_back(ros.empty() ? "[INFO] ROS2 not installed"
-                               : "[PASS] ROS2: " + ros);
-
-    // Systemd autostart
-    std::string ros2Active = siRunCmd("systemctl is-active ros2 2>/dev/null");
-    data.push_back(ros2Active == "active" ? "[PASS] ros2 service active"
-                                          : "[INFO] ros2 service: " + ros2Active);
-
-    // GStreamer (camera pipeline)
-    std::string gst = siRunCmd("gst-launch-1.0 --version 2>/dev/null | head -1");
-    data.push_back(gst.empty() ? "[INFO] GStreamer not found" : "[PASS] " + gst);
-
-    {
-        TestOutput _out;
-        _out.status = hal::Status::PASS;
-        _out.severity = hal::Severity::INFO;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("no driving stack is part of this image");
 }
 
 /**
