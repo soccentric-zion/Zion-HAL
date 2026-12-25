@@ -342,7 +342,6 @@ TestOutput McuInterfaceTesting::testMcuToZionDataTransfer()
     if (spiOk)
     {
         data.push_back("[PASS] SPI /dev/spidev0.0 available for MCU data transfer");
-        data.push_back("[INFO] Max SPI speed: 25 MHz (PL deterministic I/O engine-limited); Zion platform SPI supports 125 MHz");
     }
     if (uartOk)
     {
@@ -369,7 +368,6 @@ TestOutput McuInterfaceTesting::testSecondaryMcuRedundancy()
 {
     std::vector<std::string> data;
     data.push_back("=== Secondary MCU Redundancy (Zion platform) ===");
-    data.push_back("[INFO] Zion platform supports two SPI buses (SPI0, SPI1) for dual-MCU topology");
 
     bool spi0 = mcuPathExists("/dev/spidev0.0");
     bool spi1 = mcuPathExists("/dev/spidev1.0");
@@ -434,8 +432,8 @@ TestOutput McuInterfaceTesting::testMcuSynchronization()
                          : "[INFO] No PPS device — enable with pps-gpio overlay");
 
     // Check for hardware timestamping on eth0 (IEEE 1588 PTP)
-    std::string hwts = mcuRunCmd("ethtool -T eth0 2>/dev/null | grep -i 'hardware\\|PTP' | head -4");
-    data.push_back(hwts.empty() ? "[INFO] HW timestamp / PTP not reported by eth0"
+    std::string hwts = mcuRunCmd(hal::zynq::onEth("ethtool -T eth0 2>/dev/null | grep -i 'hardware\\|PTP' | head -4"));
+    data.push_back(hwts.empty() ? hal::zynq::onEth("[INFO] HW timestamp / PTP not reported by eth0")
                                 : "[INFO] Timestamping:\n" + hwts);
 
     // chrony / ntpd sync status
