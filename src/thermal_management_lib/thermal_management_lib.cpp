@@ -157,25 +157,25 @@ TestOutput ThermalManagementTesting::testCpuTemperature()
 
 // ---------------------------------------------------------------------------
 // 4. testMemoryTemperature
-//    LPDDR4X temperature is not directly reported on Zion platform (no DIMM SPD/SMBus).
+//    DDR4 temperature is not directly reported on Zion platform (no DIMM SPD/SMBus).
 // ---------------------------------------------------------------------------
 TestOutput ThermalManagementTesting::testMemoryTemperature()
 {
     std::vector<std::string> data;
     bool passed = true;
 
-    data.push_back("LPDDR4X memory temperature (Zion platform)");
-    data.push_back("Zion platform LPDDR4X-4267 is PoP (Package on Package) with Zynq PS.");
+    data.push_back("DDR4 memory temperature (Zion platform)");
+    data.push_back("Zion platform DDR4 sits on the SOM next to the SoC.");
     data.push_back("No dedicated memory temperature sensor is exposed via sysfs.");
     data.push_back("Memory temperature is proxied by SoC die temperature.");
 
     double socC = readSocTempC();
     data.push_back("SoC/memory proxy temperature: " + std::to_string(socC) + " °C");
-    data.push_back("LPDDR4X max operating temperature: 85°C");
+    data.push_back("DDR4 max operating temperature: 85°C");
 
     if (socC > 80.0) {
         passed = false;
-        data.push_back("WARNING: SoC/memory temperature approaching LPDDR4X limit.");
+        data.push_back("WARNING: SoC/memory temperature approaching DDR4 limit.");
     } else {
         data.push_back("PASS: Memory thermal check passed (via SoC proxy).");
     }
