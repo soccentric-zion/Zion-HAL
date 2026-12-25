@@ -7,6 +7,7 @@
  * @copyright (C) SOCCENTRIC LLC */
 
 #include "security_features_lib.h"
+#include "platform/zynq_board.h"
 #include "../platform_zynq.h"
 
 #include <array>
@@ -60,35 +61,7 @@ SecurityFeaturesTesting::~SecurityFeaturesTesting()
 // ---------------------------------------------------------------------------
 TestOutput SecurityFeaturesTesting::testBootRomExecution()
 {
-    std::vector<std::string> data;
-    bool passed = true;
-
-    data.push_back("Zynq PS Boot ROM execution check");
-    data.push_back("Zion platform boot sequence: BootROM (OTP) → EEPROM bootloader → kernel");
-
-    // Check EEPROM bootloader version
-    std::string eeVersion = secRunCmd("vcgencmd bootloader_version 2>/dev/null");
-    if (!eeVersion.empty()) data.push_back("Bootloader version: " + eeVersion.substr(0, 200));
-
-    std::string eeConfig = secRunCmd("vcgencmd bootloader_config 2>/dev/null");
-    if (!eeConfig.empty()) data.push_back("Bootloader config: " + eeConfig.substr(0, 300));
-
-    // Check secure boot OTP settings
-    std::string otpDump = secRunCmd("vcgencmd otp_dump 2>/dev/null | grep -E '17:|18:|29:|30:' | head -8");
-    if (!otpDump.empty()) data.push_back("OTP rows (17/18/29/30): " + otpDump.substr(0, 300));
-
-    std::string dmesgBoot = secRunCmd("dmesg 2>/dev/null | grep -i 'boot\\|secure' | head -5");
-    if (!dmesgBoot.empty()) data.push_back("dmesg boot: " + dmesgBoot.substr(0, 400));
-
-    data.push_back("PASS: Boot ROM execution check complete.");
-    {
-        TestOutput _out;
-        _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("the state is in eFUSEs and CSU registers that Linux does not expose; check it on the board");
 }
 
 // ---------------------------------------------------------------------------
@@ -96,40 +69,7 @@ TestOutput SecurityFeaturesTesting::testBootRomExecution()
 // ---------------------------------------------------------------------------
 TestOutput SecurityFeaturesTesting::testBootloaderSignatureVerification()
 {
-    std::vector<std::string> data;
-    bool passed = true;
-
-    data.push_back("Bootloader signature verification check (Zion platform)");
-    data.push_back("Zion platform supports optional RSA-2048 signed bootloader via OTP.");
-
-    // Check if secure boot is enabled in OTP
-    std::string otpSec = secRunCmd("vcgencmd otp_dump 2>/dev/null | grep '77:'");
-    if (!otpSec.empty()) {
-        data.push_back("OTP row 77 (BOOT_CTRL): " + otpSec);
-        // Bit 1 of row 77 = signed boot enabled
-        if (otpSec.find("00000000") != std::string::npos)
-            data.push_back("Signed boot: DISABLED (OTP row 77 = 0)");
-        else
-            data.push_back("Signed boot: possibly enabled — check bit 1.");
-    } else {
-        data.push_back("vcgencmd otp_dump: not available.");
-    }
-
-    // Check for rpi-eeprom-config signature field
-    std::string sigCheck = secRunCmd("rpi-eeprom-config 2>/dev/null | grep -i 'sign\\|public'");
-    if (!sigCheck.empty()) data.push_back("rpi-eeprom-config: " + sigCheck.substr(0, 200));
-
-    data.push_back("Default Zion platform: secure boot is DISABLED (unsigned bootloader).");
-    data.push_back("Enable via: rpi-eeprom-config SIGNED_BOOT=1 and OTP fuse.");
-    data.push_back("PASS: Bootloader signature check complete.");
-    {
-        TestOutput _out;
-        _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("the state is in eFUSEs and CSU registers that Linux does not expose; check it on the board");
 }
 
 // ---------------------------------------------------------------------------
@@ -215,37 +155,7 @@ TestOutput SecurityFeaturesTesting::testSecureBootChainOfTrust()
 // ---------------------------------------------------------------------------
 TestOutput SecurityFeaturesTesting::testHardwareRootOfTrust()
 {
-    std::vector<std::string> data;
-    bool passed = true;
-
-    data.push_back("Hardware root of trust check (Zion platform)");
-    data.push_back("Zion platform hardware RoT: Zynq PS OTP + immutable BootROM");
-
-    // Read OTP rows
-    std::string otp = secRunCmd("vcgencmd otp_dump 2>/dev/null | head -20");
-    if (!otp.empty()) data.push_back("OTP dump (first 20 rows): " + otp.substr(0, 400));
-
-    // Check if OTP customer key is programmed
-    std::string custKey = secRunCmd("vcgencmd otp_dump 2>/dev/null | awk -F: '/^(17|18|19|20|21|22|23|24)/ {print $0}'");
-    if (!custKey.empty()) data.push_back("OTP customer rows: " + custKey.substr(0, 300));
-
-    // Check TPM
-    bool tpmDev = (access("/dev/tpm0", F_OK) == 0);
-    data.push_back("External TPM2.0: " + std::string(tpmDev ? "present" : "not found"));
-
-    // ARM TrustZone (OP-TEE)
-    bool optee = (access("/dev/tee0", F_OK) == 0);
-    data.push_back("OP-TEE TrustZone (/dev/tee0): " + std::string(optee ? "present" : "not found (not default on Zion platform)"));
-
-    data.push_back("PASS: Hardware RoT check complete.");
-    {
-        TestOutput _out;
-        _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("the state is in eFUSEs and CSU registers that Linux does not expose; check it on the board");
 }
 
 // ---------------------------------------------------------------------------
@@ -292,7 +202,7 @@ TestOutput SecurityFeaturesTesting::testCryptographicAccelerators()
     std::vector<std::string> data;
     bool passed = true;
 
-    data.push_back("Cryptographic accelerators check (Zion platform — ARMv8.2-A Cortex-A76)");
+    data.push_back("Cryptographic accelerators check (Zion platform — ARMv8-A Cortex-A53)");
 
     // Check CPU crypto features
     std::string cpuFlags = secRunCmd("grep -m1 '^Features' /proc/cpuinfo 2>/dev/null");
@@ -371,7 +281,7 @@ TestOutput SecurityFeaturesTesting::testHardwareRandomNumberGenerator()
             data.push_back("INFO: Cannot read /dev/hwrng (permission denied? use root).");
         }
     } else {
-        data.push_back("INFO: Load with: modprobe zynq-rng or check dtparam=random=on");
+        data.push_back("INFO: Load with: check the RNG driver in the kernel");
     }
 
     // Also check /dev/random entropy pool
@@ -402,35 +312,7 @@ TestOutput SecurityFeaturesTesting::testHardwareRandomNumberGenerator()
 // ---------------------------------------------------------------------------
 TestOutput SecurityFeaturesTesting::testMemoryEncryption()
 {
-    std::vector<std::string> data;
-    bool passed = true;
-
-    data.push_back("Memory encryption check (Zion platform LPDDR4X)");
-    data.push_back("Zion platform Zynq PS + LPDDR4X: NO hardware inline memory encryption.");
-    data.push_back("LPDDR4X does not support DRAM-level AES encryption on Zion platform.");
-
-    // Check ARM MTE (Memory Tagging Extension)
-    std::string cpuFlags = secRunCmd("grep -m1 '^Features' /proc/cpuinfo 2>/dev/null");
-    bool hasMTE = cpuFlags.find("mte") != std::string::npos;
-    data.push_back("ARM MTE (Memory Tagging Extension): " + std::string(hasMTE ? "supported" : "not supported on Cortex-A76"));
-
-    // Check Pointer Authentication (PAC) — a memory security feature
-    bool hasPAC = cpuFlags.find("paca") != std::string::npos || cpuFlags.find("pacg") != std::string::npos;
-    data.push_back("ARM PAC (Pointer Authentication): " + std::string(hasPAC ? "supported" : "not in feature list"));
-
-    // Check smem protection
-    std::string smaps = secRunCmd("cat /proc/1/smaps 2>/dev/null | grep -c 'ss'");
-    data.push_back("Software memory protection: dm-crypt/LUKS for at-rest encryption.");
-
-    data.push_back("PASS: Memory encryption check complete (software-only on Zion platform).");
-    {
-        TestOutput _out;
-        _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("the Zynq UltraScale+ does not encrypt DDR in hardware");
 }
 
 // ---------------------------------------------------------------------------
@@ -480,33 +362,7 @@ TestOutput SecurityFeaturesTesting::testDebugPortSecurity()
 // ---------------------------------------------------------------------------
 TestOutput SecurityFeaturesTesting::testJtagSecurity()
 {
-    std::vector<std::string> data;
-    bool passed = true;
-
-    data.push_back("JTAG security check (Zion platform)");
-    data.push_back("Zion platform Zynq PS exposes JTAG via GPIO header (ARM CoreSight/DAP).");
-    data.push_back("Default: JTAG is DISABLED in Zynq OS (GPIO not muxed to JTAG).");
-
-    // Check if JTAG is enabled in device tree
-    std::string dtbJtag = secRunCmd("dtc -I fs /proc/device-tree 2>/dev/null | grep -i jtag | head -5");
-    if (!dtbJtag.empty()) data.push_back("Device tree JTAG: " + dtbJtag.substr(0, 200));
-    else data.push_back("JTAG: not visible in device tree (disabled by default).");
-
-    // Check OTP JTAG disable bit
-    std::string otpJtag = secRunCmd("vcgencmd otp_dump 2>/dev/null | grep '65:'");
-    if (!otpJtag.empty()) data.push_back("OTP row 65 (JTAG ctrl): " + otpJtag);
-
-    data.push_back("To permanently disable JTAG: set OTP JTAG_DISABLED fuse.");
-    data.push_back("Enable JTAG (development): dtoverlay=enable-jtag in config.txt");
-    data.push_back("PASS: JTAG security check complete.");
-    {
-        TestOutput _out;
-        _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("the state is in eFUSEs and CSU registers that Linux does not expose; check it on the board");
 }
 
 /**
