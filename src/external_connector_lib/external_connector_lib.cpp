@@ -222,20 +222,7 @@ TestOutput ExternalConnectorTesting::testConnectorMechanicalIntegrity()
  */
 TestOutput ExternalConnectorTesting::testEtcl3j703()
 {
-    std::vector<std::string> data;
-    data.push_back("=== J703 (ETCL3) Ethernet Connector (Zion platform eth0) ===");
-
-    bool eth0 = ecIfaceExists(ZYNQ_ETH_IFACE);
-    data.push_back(eth0 ? "[PASS] eth0 GbE interface up" : "[WARN] eth0 not found");
-
-    std::string state = ecReadFile("/sys/class/net/eth0/operstate");
-    data.push_back("[INFO] eth0 operstate: " + state);
-
-    std::string speed = ecReadFile("/sys/class/net/eth0/speed");
-    data.push_back("[INFO] eth0 speed: " + speed + " Mbps");
-
-    return hal::zynq::measured(eth0, "eth0 is not there",
-                                 data);
+    return hal::zynq::skipped("the Zion carrier has no connector of this name");
 }
 
 /**
@@ -243,16 +230,7 @@ TestOutput ExternalConnectorTesting::testEtcl3j703()
  */
 TestOutput ExternalConnectorTesting::testEtcl2j704()
 {
-    std::vector<std::string> data;
-    data.push_back("=== J704 (ETCL2) Ethernet Connector (Zion platform secondary NIC proxy) ===");
-    data.push_back("[INFO] Zion platform has single built-in GbE; J704 maps to USB NIC or PCIe NIC");
-
-    std::string eth1 = ecRunCmd("ip link show 2>/dev/null | grep -E 'eth[1-9]|usb[0-9]|enx' | head -3");
-    data.push_back(eth1.empty() ? "[INFO] No secondary NIC (J704 ETCL2 not populated)"
-                                : "[PASS] Secondary NIC: " + eth1);
-
-    return hal::zynq::measured(!eth1.empty(), "no second network port",
-                                 data);
+    return hal::zynq::skipped("the Zion carrier has no connector of this name");
 }
 
 /**
@@ -260,15 +238,7 @@ TestOutput ExternalConnectorTesting::testEtcl2j704()
  */
 TestOutput ExternalConnectorTesting::testEtc3j705()
 {
-    std::vector<std::string> data;
-    data.push_back("=== J705 (ETC3) Ethernet Connector (Zion platform proxy) ===");
-    data.push_back("[INFO] J705 ETC3 = third Ethernet port; Zion platform maps to USB3 NIC");
-
-    std::string ifaces = ecRunCmd("ip link show 2>/dev/null | grep -c '^[0-9]'");
-    data.push_back("[INFO] Total network interfaces: " + ifaces);
-
-    return hal::zynq::measured(false, "a third network port is not part of this board",
-                                 data);
+    return hal::zynq::skipped("the Zion carrier has no connector of this name");
 }
 
 /**
@@ -276,22 +246,18 @@ TestOutput ExternalConnectorTesting::testEtc3j705()
  */
 TestOutput ExternalConnectorTesting::testAllEthernetPhyConnections()
 {
+    // J_ETH1 and J_ETH2 on the Zion carrier are PS GEM3 and GEM2.
     std::vector<std::string> data;
-    data.push_back("=== All Ethernet PHY Connections (Zion platform) ===");
-
-    std::string ethtool = ecRunCmd("ethtool eth0 2>/dev/null | grep -E 'Speed|Duplex|Link'");
-    data.push_back(ethtool.empty() ? "[INFO] ethtool not available" : "[PASS] eth0 PHY:\n" + ethtool);
-
-    // Check BZynq module4213PE PHY registers via ethtool
-    std::string phyId = ecRunCmd(
-        "ethtool -i eth0 2>/dev/null | grep -E 'driver|bus-info|firmware'");
-    data.push_back(phyId.empty() ? "[INFO] PHY driver info not available" : "[INFO] " + phyId);
-
-    bool linkUp = (ecReadFile("/sys/class/net/eth0/carrier") == "1");
-    data.push_back(linkUp ? "[PASS] eth0 carrier: link up" : "[WARN] eth0 carrier: link down");
-
-    return hal::zynq::measured(linkUp, "eth0 has no link",
-                                 data);
+    int links = 0;
+    const std::string net = hal::zynq::sysRoot() + "/class/net/";
+    for (const auto& name : hal::zynq::listDir(net)) {
+        if (hal::zynq::readLine(net + name + "/type") != "1" || !hal::zynq::isDirectory(net + name + "/device"))
+            continue;
+        const bool up = hal::zynq::readLine(net + name + "/carrier") == "1";
+        data.push_back(name + (up ? ": link up" : ": link down"));
+        links += up ? 1 : 0;
+    }
+    return hal::zynq::measured(links > 0, "no wired network port has a link", data);
 }
 
 /**
@@ -299,17 +265,7 @@ TestOutput ExternalConnectorTesting::testAllEthernetPhyConnections()
  */
 TestOutput ExternalConnectorTesting::testCc1j709()
 {
-    std::vector<std::string> data;
-    data.push_back("=== J709 CC1 Camera Connector (Zion platform CAM1 CSI-2) ===");
-    data.push_back("[INFO] J709 CC1 = camera connector 1; Zion platform CAM1 is 22-pin FPC CSI-2");
-
-    bool camDev = ecPathExists("/dev/video0");
-    data.push_back(camDev ? "[PASS] /dev/video0 present (camera connected to CAM1)"
-                          : "[INFO] /dev/video0 absent (no camera on CAM1)");
-
-
-    return hal::zynq::measured(camDev, "no camera at /dev/video0",
-                                 data);
+    return hal::zynq::skipped("the Zion carrier has no connector of this name");
 }
 
 /**
@@ -317,16 +273,7 @@ TestOutput ExternalConnectorTesting::testCc1j709()
  */
 TestOutput ExternalConnectorTesting::testCc2j710()
 {
-    std::vector<std::string> data;
-    data.push_back("=== J710 CC2 Camera Connector (Zion platform CAM0 CSI-2) ===");
-    data.push_back("[INFO] J710 CC2 = camera connector 2; Zion platform CAM0 is 15-pin FPC CSI-2");
-
-    bool cam1 = ecPathExists("/dev/video1");
-    data.push_back(cam1 ? "[PASS] /dev/video1 present (camera connected to CAM0)"
-                        : "[INFO] /dev/video1 absent (no camera on CAM0)");
-
-    return hal::zynq::measured(cam1, "no camera at /dev/video1",
-                                 data);
+    return hal::zynq::skipped("the Zion carrier has no connector of this name");
 }
 
 /**
@@ -334,19 +281,7 @@ TestOutput ExternalConnectorTesting::testCc2j710()
  */
 TestOutput ExternalConnectorTesting::testCc3j711()
 {
-    std::vector<std::string> data;
-    data.push_back("=== J711 CC3 Display Connector (Zion platform HDMI0 / DSI) ===");
-    data.push_back("[INFO] J711 CC3 = display connector; Zion platform has micro-HDMI 0 + DSI FPC");
-
-    std::string hdmi0 = ecRunCmd("cat /sys/class/drm/card*/card*-HDMI-A-1/status 2>/dev/null");
-    data.push_back(hdmi0.empty() ? "[INFO] HDMI-1 DRM status unavailable"
-                                 : "[INFO] HDMI-1: " + hdmi0);
-
-    bool dsiOk = !ecRunCmd("ls /sys/bus/platform/devices/*dsi* 2>/dev/null").empty();
-    data.push_back(dsiOk ? "[PASS] DSI platform device present" : "[INFO] DSI not found");
-
-    return hal::zynq::measured(hdmi0 == "connected", "no display is connected to the first HDMI connector",
-                                 data);
+    return hal::zynq::skipped("the Zion carrier has no connector of this name");
 }
 
 /**
@@ -354,15 +289,7 @@ TestOutput ExternalConnectorTesting::testCc3j711()
  */
 TestOutput ExternalConnectorTesting::testCc4j712()
 {
-    std::vector<std::string> data;
-    data.push_back("=== J712 CC4 Secondary Display (Zion platform HDMI1) ===");
-
-    std::string hdmi1 = ecRunCmd("cat /sys/class/drm/card*/card*-HDMI-A-2/status 2>/dev/null");
-    data.push_back(hdmi1.empty() ? "[INFO] HDMI-2 DRM status unavailable"
-                                 : "[INFO] HDMI-2: " + hdmi1);
-
-    return hal::zynq::measured(hdmi1 == "connected", "no display is connected to the second HDMI connector",
-                                 data);
+    return hal::zynq::skipped("the Zion carrier has no connector of this name");
 }
 
 /**
@@ -370,19 +297,7 @@ TestOutput ExternalConnectorTesting::testCc4j712()
  */
 TestOutput ExternalConnectorTesting::testSv()
 {
-    std::vector<std::string> data;
-    data.push_back("=== SV (Surround View) Connector (Zion platform CSI-2 / USB cameras) ===");
-    data.push_back("[INFO] SV = surround-view camera array; Zion platform supports 2 CSI-2 cameras + USB cameras");
-
-    std::string videoDevs = ecRunCmd("ls /dev/video* 2>/dev/null");
-    data.push_back(videoDevs.empty() ? "[INFO] No video devices found" : "[PASS] Video devices: " + videoDevs);
-
-    // USB camera check
-    std::string usbCam = ecRunCmd("lsusb 2>/dev/null | grep -i 'camera\\|webcam\\|UVC' | head -3");
-    data.push_back(usbCam.empty() ? "[INFO] No USB UVC camera" : "[PASS] USB camera: " + usbCam);
-
-    return hal::zynq::measured(!videoDevs.empty(), "no camera found",
-                                 data);
+    return hal::zynq::skipped("the Zion carrier has no connector of this name");
 }
 
 /**
@@ -390,32 +305,7 @@ TestOutput ExternalConnectorTesting::testSv()
  */
 TestOutput ExternalConnectorTesting::testGnssAntCon()
 {
-    std::vector<std::string> data;
-    data.push_back("=== GNSS Antenna Connector (Zion platform UART/USB GNSS) ===");
-    data.push_back("[INFO] GNSS antenna connector feeds external u-blox module via UART/USB");
-
-    // Check ttyPS0 for GNSS receiver
-    bool uartOk = ecPathExists("/dev/ttyPS0");
-    data.push_back(uartOk ? "[PASS] /dev/ttyPS0 present (GNSS receiver path)"
-                          : "[INFO] /dev/ttyPS0 absent");
-
-    // Check USB GNSS receiver
-    std::string usbGnss = ecRunCmd("lsusb 2>/dev/null | grep -i 'u-blox\\|GNSS\\|GPS' | head -2");
-    data.push_back(usbGnss.empty() ? "[INFO] No USB GNSS receiver"
-                                   : "[PASS] USB GNSS: " + usbGnss);
-
-    // gpsd
-    std::string gpsd = ecRunCmd("systemctl is-active gpsd 2>/dev/null");
-    data.push_back("[INFO] gpsd: " + (gpsd.empty() ? "inactive" : gpsd));
-
-    {
-        TestOutput _out;
-        _out.status = uartOk ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = uartOk ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("the Zion carrier has no GNSS antenna connector");
 }
 
 /**
@@ -423,21 +313,7 @@ TestOutput ExternalConnectorTesting::testGnssAntCon()
  */
 TestOutput ExternalConnectorTesting::testEthdebugCon()
 {
-    std::vector<std::string> data;
-    data.push_back("=== Ethernet Debug Connector (Zion platform) ===");
-    data.push_back("[INFO] Debug Ethernet maps to eth0 (only NIC on Zion platform) or USB-NIC for isolated debug");
-
-    bool eth0 = ecIfaceExists("eth0");
-    data.push_back(eth0 ? "[PASS] eth0 present for Ethernet debug"
-                        : "[WARN] eth0 not found");
-
-    // Check for secondary debug USB-NIC (RNDIS/CDC-ECM gadget)
-    std::string usb0 = ecRunCmd("ip link show usb0 2>/dev/null");
-    data.push_back(usb0.empty() ? "[INFO] No USB gadget debug NIC (usb0)"
-                                : "[PASS] USB gadget NIC: " + usb0);
-
-    return hal::zynq::measured(eth0, "eth0 is not there",
-                                 data);
+    return hal::zynq::skipped("the Zion carrier has no connector of this name");
 }
 
 /**
@@ -445,32 +321,7 @@ TestOutput ExternalConnectorTesting::testEthdebugCon()
  */
 TestOutput ExternalConnectorTesting::testAllConnectorPinAssignments()
 {
-    std::vector<std::string> data;
-    data.push_back("=== All Connector Pin Assignments (Zion platform 40-pin GPIO header) ===");
-    data.push_back("[INFO] Zion platform J8 40-pin header follows Zynq standard pinout");
-
-    // Enumerate GPIO lines and compare against expected count (27 user-accessible GPIOs)
-    std::string gpioCount = ecRunCmd("gpioinfo 2>/dev/null | grep -c 'line'");
-    int count = gpioCount.empty() ? 0 : std::stoi(gpioCount);
-    bool gpioOk = (count >= 27);
-    data.push_back(gpioOk ? "[PASS] GPIO lines: " + std::to_string(count)
-                          : "[WARN] GPIO lines: " + std::to_string(count) + " (expected ≥ 27)");
-
-    // Pin assignment table excerpt
-    data.push_back("[INFO] Pin 1/17: 3.3V, Pin 2/4: 5V, Pin 6/9/14/20/25/30/34/39: GND");
-    data.push_back("[INFO] Pin 3: GPIO2 (SDA), Pin 5: GPIO3 (SCL), Pin 8: GPIO14 (TXD)");
-    data.push_back("[INFO] Pin 10: GPIO15 (RXD), Pin 11: GPIO17, Pin 12: GPIO18 (PCM_CLK)");
-    data.push_back("[INFO] Pin 19: GPIO10 (MOSI), Pin 21: GPIO9 (MISO), Pin 23: GPIO11 (SCLK)");
-    data.push_back("[INFO] Pin 24: GPIO8 (CE0), Pin 26: GPIO7 (CE1)");
-
-    {
-        TestOutput _out;
-        _out.status = gpioOk ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = gpioOk ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("pin assignments cannot be read back from Linux");
 }
 
 /**
