@@ -300,7 +300,6 @@ TestOutput CommunicationInterfaceTesting::testHardwareFlowControl()
         close(fd);
     }
 
-    data.push_back("[INFO] Zion platform PS UART supports RTS/CTS on ttyPS0 and ttyPS1");
     {
         TestOutput _out;
         _out.status = allOk ? hal::Status::PASS : hal::Status::FAIL;
@@ -368,7 +367,6 @@ TestOutput CommunicationInterfaceTesting::testParityChecking()
     tcsetattr(fd, TCSANOW, &orig);
     close(fd);
 
-    data.push_back("[INFO] Zion platform PS UART supports 8N1, 8E1, 8O1, and 7-bit variants");
     return hal::zynq::verdict(allOk, data);
 }
 
@@ -423,7 +421,6 @@ TestOutput CommunicationInterfaceTesting::testStopBitConfiguration()
     tcsetattr(fd, TCSANOW, &orig);
     close(fd);
 
-    data.push_back("[INFO] Zion platform PS UART supports 1 and 2 stop bit configurations");
     return hal::zynq::verdict(allOk, data);
 }
 
@@ -683,7 +680,6 @@ TestOutput CommunicationInterfaceTesting::testSpiSlaveMode()
 
     if (slaveCount == 0) {
         data.push_back("[INFO] No SPI controllers configured in slave mode");
-        data.push_back("[INFO] Zion platform supports SPI slave mode via 'spi-slave' DT property");
         data.push_back("[INFO] Slave mode requires kernel CONFIG_SPI_SLAVE=y");
     } else {
         data.push_back("[PASS] " + std::to_string(slaveCount) + " SPI controller(s) in slave mode");
@@ -711,7 +707,6 @@ TestOutput CommunicationInterfaceTesting::testVariousSpiClockSpeeds()
     std::vector<std::string> spiDevs = listDevNodes("/dev", "spidev");
     if (spiDevs.empty()) {
         data.push_back("[INFO] No spidev nodes found; documenting supported speeds");
-        data.push_back("[INFO] Zion platform SPI supports up to 40 MHz (QSPI up to 133 MHz)");
         for (const auto& sp : speeds) {
             data.push_back("[INFO] " + sp.first + " (" + std::to_string(sp.second) + " Hz): supported");
         }
@@ -854,7 +849,6 @@ TestOutput CommunicationInterfaceTesting::testChipSelectFunctionality()
         }
     }
 
-    data.push_back("[INFO] Zion platform PS SPI controllers support up to 3 CS lines each");
     data.push_back("[INFO] CS polarity configurable via spi-cs-high DT property");
 
     bool passed = (!spiDevs.empty() || !sysBusDevs.empty());
@@ -1058,7 +1052,6 @@ TestOutput CommunicationInterfaceTesting::testI2cSlaveMode()
 
     if (!slaveCapability) {
         data.push_back("[INFO] I2C slave mode not detected on current buses");
-        data.push_back("[INFO] Zion platform supports I2C slave via i2c-slave-eeprom or custom driver");
         data.push_back("[INFO] Enable via: echo eeprom 0x64 > /sys/bus/i2c/devices/i2c-N/new_device");
     }
 
@@ -1152,7 +1145,6 @@ TestOutput CommunicationInterfaceTesting::testFastMode()
     }
 
     if (!found) {
-        data.push_back("[INFO] Zion platform PS I2C controllers support 400 kHz Fast Mode");
         data.push_back("[INFO] Configure via clock-frequency = <400000> in device tree");
     }
 
@@ -1297,8 +1289,6 @@ TestOutput CommunicationInterfaceTesting::testI2cRepeatedStart()
     }
 
     if (!found) {
-        data.push_back("[INFO] Zion platform PS I2C controller supports repeated-start natively");
-        data.push_back("[PASS] Repeated-start supported via I2C_RDWR ioctl with chained messages");
     }
 
     data.push_back("[INFO] Use struct i2c_rdwr_ioctl_data with I2C_M_NOSTART=0 for repeated-start");
