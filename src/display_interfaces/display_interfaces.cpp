@@ -7,6 +7,7 @@
  * @copyright (C) SOCCENTRIC LLC */
 
 #include "display_interfaces.h"
+#include "platform/zynq_board.h"
 #include "../platform_zynq.h"
 
 #include <cstdio>
@@ -115,10 +116,6 @@ TestOutput DisplayInterfaces::testHdmiOutput()
         }
     }
 
-    // Check vcgencmd display_power
-    std::string dispPwr = dispRunCmd("vcgencmd display_power 2>/dev/null");
-    if (!dispPwr.empty()) data.push_back("vcgencmd display_power: " + dispPwr);
-
     data.push_back("PASS: HDMI output check complete.");
     {
         TestOutput _out;
@@ -170,32 +167,14 @@ TestOutput DisplayInterfaces::testMultiDisplaySupport()
 TestOutput DisplayInterfaces::testVariousResolutions()
 {
     std::vector<std::string> data;
-    bool passed = true;
-
-    data.push_back("Supported resolutions check (Zion platform HDMI via VideoCore VII)");
-
-    // List supported modes via DRM/KMS
-    std::string modes = dispRunCmd("cat /sys/class/drm/card*-HDMI*/modes 2>/dev/null | head -20");
-    if (!modes.empty()) {
-        data.push_back("HDMI modes: " + modes.substr(0, 600));
-    } else {
-        // vcgencmd approach
-        std::string vcModes = dispRunCmd("vcgencmd get_display_power 2>/dev/null");
-        data.push_back("Zion platform supports: 640x480 → 3840x2160 (4K) at 60Hz");
-        data.push_back("  - 1920x1080@60Hz (Full HD)");
-        data.push_back("  - 2560x1440@60Hz (QHD)");
-        data.push_back("  - 3840x2160@60Hz (4K UHD) via HDMI 2.0");
+    for (const auto& connector : hal::zynq::listDir("/sys/class/drm")) {
+        std::ifstream modes("/sys/class/drm/" + connector + "/modes");
+        for (std::string mode; std::getline(modes, mode);)
+            data.push_back(connector + ": " + mode);
     }
-
-    data.push_back("PASS: Resolution check complete.");
-    {
-        TestOutput _out;
-        _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    if (data.empty())
+        return hal::zynq::skipped("no display modes; connect a display to the board");
+    return hal::zynq::verdict(true, data);
 }
 
 // ---------------------------------------------------------------------------
@@ -203,30 +182,7 @@ TestOutput DisplayInterfaces::testVariousResolutions()
 // ---------------------------------------------------------------------------
 TestOutput DisplayInterfaces::testVariousRefreshRates()
 {
-    std::vector<std::string> data;
-    bool passed = true;
-
-    data.push_back("Refresh rate support check (Zion platform)");
-    data.push_back("Zion platform HDMI 2.0: 24/25/30/50/60Hz at 4K, up to 120Hz at 1080p");
-
-    // Check connected display refresh via DRM
-    std::string refreshInfo = dispRunCmd("for f in /sys/class/drm/card*-HDMI*/modes; do "
-                                         "echo \"$f:\"; cat \"$f\" 2>/dev/null | head -5; done 2>/dev/null");
-    if (!refreshInfo.empty()) data.push_back("DRM modes: " + refreshInfo.substr(0, 600));
-
-    std::string hdmiMode = dispRunCmd("vcgencmd get_config int 2>/dev/null | grep -i 'hdmi'");
-    if (!hdmiMode.empty()) data.push_back("vcgencmd config: " + hdmiMode.substr(0, 200));
-
-    data.push_back("Supported: 23.98/24/25/29.97/30/50/59.94/60 Hz");
-    data.push_back("PASS: Refresh rate check complete.");
-    {
-        TestOutput _out;
-        _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("sysfs does not list refresh rates; read them with modetest on the board");
 }
 
 // ---------------------------------------------------------------------------
@@ -234,31 +190,7 @@ TestOutput DisplayInterfaces::testVariousRefreshRates()
 // ---------------------------------------------------------------------------
 TestOutput DisplayInterfaces::testHdrSupport()
 {
-    std::vector<std::string> data;
-    bool passed = true;
-
-    data.push_back("HDR support check (Zion platform)");
-    data.push_back("Zion platform HDMI 2.0 supports HDR10 (static metadata via InfoFrame).");
-
-    // Check for HDR metadata support
-    std::string hdrProps = dispRunCmd("for f in /sys/class/drm/card*-HDMI*; do "
-                                       "ls \"$f\" 2>/dev/null | grep -i hdr; done 2>/dev/null");
-    if (!hdrProps.empty()) data.push_back("HDR DRM properties: " + hdrProps);
-    else data.push_back("HDR DRM properties: not exposed (check display connection).");
-
-    std::string hdrEnabled = dispRunCmd("cat /sys/class/drm/card*-HDMI*/hdr_output_metadata 2>/dev/null");
-    if (!hdrEnabled.empty()) data.push_back("HDR output metadata: " + hdrEnabled.substr(0, 200));
-
-    data.push_back("Enable HDR10: dtoverlay=vc4-kms-v3d + hdmi_force_hotplug=1");
-    data.push_back("PASS: HDR support check complete.");
-    {
-        TestOutput _out;
-        _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("HDR depends on the display pipeline in the PL and the attached display");
 }
 
 // ---------------------------------------------------------------------------
