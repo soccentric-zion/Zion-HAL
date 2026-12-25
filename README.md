@@ -6,7 +6,7 @@ Device permissions and kernel support must be checked before treating a peripher
 
 The source-level adapter inventory is useful for planning coverage, while actual support depends on the matching device tree, kernel interfaces, drivers, libraries, and board wiring. Those dependencies are deliberately visible as verification work.
 
-Zion-HAL is the hardware-abstraction and validation library for the Zion Zynq UltraScale+ MPSoC platform. It is a CMake/Make C++ project with protobuf definitions, Docker-based cross-compilation support, a `src` implementation tree, and unit/integration test directories. Existing documentation describes modular libraries for compute, memory, thermal, power, storage, networking, PCIe, USB, GPIO, camera, audio, video, and accelerator paths, with platform constants centralized in `src/platform_zynq.h`. Device-node and sysfs references include V4L2, DRM/GPU, CSI, UART, Hailo, and Coral examples. These are integration contracts, not evidence that every peripheral is present on every Zion board or that each path is operational. Native builds target Linux hosts or the board; Docker targets an ARM64 Ubuntu build container. The repository also advertises Doxygen, clang-format, and cppcheck workflows. Because this leaf touches real hardware, automated tests can validate interfaces, parsing, and mocks while leaving timing, permissions, kernel drivers, electrical connections, and device-specific behavior for manual checks. The feature table distinguishes implemented repository surfaces from partial hardware integrations and avoids turning the platform description into a verification claim. Use the Makefile to discover exact targets, inspect `tests/`, and use Docker only when the cross-toolchain and target assumptions match the board under test. Zion-Client consumes this layer through the project gRPC/protobuf boundary, but this repository should be validated independently first.
+Zion-HAL is the hardware-abstraction and validation library for the Zion Zynq UltraScale+ MPSoC platform. It is a CMake/Make C++ project with protobuf definitions, Docker-based cross-compilation support, a `src` implementation tree, and unit/integration test directories. Existing documentation describes modular libraries for compute, memory, thermal, power, storage, networking, PCIe, USB, GPIO, camera, audio, video, and accelerator paths, with platform constants centralized in `src/platform_zynq.h`. Device-node and sysfs references include V4L2, DRM/GPU, CSI, UART, and DPU examples. These are integration contracts, not evidence that every peripheral is present on every Zion board or that each path is operational. Native builds target Linux hosts or the board; Docker targets an ARM64 Ubuntu build container. The repository also advertises Doxygen, clang-format, and cppcheck workflows. Because this leaf touches real hardware, automated tests can validate interfaces, parsing, and mocks while leaving timing, permissions, kernel drivers, electrical connections, and device-specific behavior for manual checks. The feature table distinguishes implemented repository surfaces from partial hardware integrations and avoids turning the platform description into a verification claim. Use the Makefile to discover exact targets, inspect `tests/`, and use Docker only when the cross-toolchain and target assumptions match the board under test. Zion-Client consumes this layer through the project gRPC/protobuf boundary, but this repository should be validated independently first.
 
 ## Feature Status
 
@@ -72,13 +72,13 @@ Zynq UltraScale+-HAL is a comprehensive hardware abstraction and testing suite t
 | SoC | Zynq UltraScale+ MPSoC (quad-core Cortex-A53 @ 1.5 GHz + dual-core Cortex-R5) |
 | South-bridge | PL fabric (USB 3, PCIe Gen3 x1, GPIO, I2S, CSI/DSI) |
 | GPU | Arm Mali-400 MP2 (KV260; see `src/platform/platform_kv260.h`) |
-| Memory | 4 GB / 8 GB LPDDR4X-4267 |
-| AI Accelerator | Hailo-8 HAT+ (PCIe, ~26 INT8 TOPS) or Coral USB Edge TPU (~4 TOPS) |
+| Memory | 4 GB DDR4 (Kria K26) |
+| AI Accelerator | None built in; a Vitis AI DPU only when the PL design provides one |
 | OS | Zynq OS (64-bit) / Ubuntu ARM64 (build container: Ubuntu 22.04) |
 
 ### Key Features
 
-- **Modular Library Architecture**: Separate libraries for CPU, GPU, DLA (Hailo-8/Coral), video codec (V4L2 M2M), camera (Unicam/PL fabric), audio (PL fabric I2S), PCIe, USB (xhci-hcd), GPIO (gpiochip0), storage, Ethernet, and more.
+- **Modular Library Architecture**: Separate libraries for CPU, GPU, DLA (DPU), video codec (V4L2 M2M), camera (CSI-2 in the PL), audio (PL fabric I2S), PCIe, USB (xhci-hcd), GPIO (gpiochip0), storage, Ethernet, and more.
 - **Zynq Platform Header**: Centralised constants in `src/platform_zynq.h` (device paths, thermal thresholds, memory bandwidth).
 - **Cross-compilation via Docker**: ARM64 Ubuntu 22.04 container (`zion`).
 - **Comprehensive Testing**: Unit tests, integration tests, and deployment workflows.
@@ -174,13 +174,12 @@ make run-b IP_B=192.168.200.2
 
 ### AI Inference (DLA)
 
-- **Hailo-8** (PCIe HAT+): detected at `/dev/hailo0`, kernel module `hailo_pci` (vendor `0x1e60`)
-- **Coral USB Edge TPU**: detected via USB vendor `18d1` at `/dev/apex_0`
+- **DPU**: `/dev/dpu`, present only when the loaded PL design has a Vitis AI DPU. The DLA tests report SKIPPED; running a model has to be done on the board.
 
 ### GPU (Zynq UltraScale+ MPSoC)
 
 - The KV260 GPU is Arm Mali-400 MP2 (`/sys/bus/platform/devices/fd4b0000.gpu`).
-- `v3d` / VideoCore paths are legacy Raspberry Pi paths, not Zynq ones (see `src/platform_zynq.h`).
+- Mali-400 renders OpenGL ES only, so the compute tests report SKIPPED.
 - devfreq sysfs: `/sys/class/devfreq/`
 - DRM: `/dev/dri/card0`, `/dev/dri/renderD128`
 
@@ -190,7 +189,7 @@ make run-b IP_B=192.168.200.2
 
 ### Camera (CSI)
 
-- Unicam CSI-2 controller: `/sys/bus/platform/devices/1f00110000.csi`
+- The CSI-2 receiver is IP in the PL, so its device path depends on the design.
 - V4L2 device: `/dev/video0`, media controller: `/dev/media0`
 
 ### Debug UART
