@@ -139,6 +139,7 @@ TestOutput EthernetSwitchTesting::testSwitchPortFunctionality()
  */
 TestOutput EthernetSwitchTesting::testSwitchForwardingTable()
 {
+    hal::Metrics metrics;
     std::vector<std::string> data;
     data.push_back("=== Ethernet Switch FDB (Zion platform) ===");
 
@@ -151,6 +152,7 @@ TestOutput EthernetSwitchTesting::testSwitchForwardingTable()
         std::istringstream ss(fdb);
         std::string line;
         while (std::getline(ss, line)) count++;
+        hal::report(metrics, "entry_count", static_cast<double>(count));
         data.push_back("[INFO] FDB entry lines: " + std::to_string(count));
     }
     else
@@ -165,6 +167,7 @@ TestOutput EthernetSwitchTesting::testSwitchForwardingTable()
 
     {
         TestOutput _out;
+        _out.metrics = metrics;
         _out.status = hal::Status::PASS;
         _out.severity = hal::Severity::INFO;
         for (size_t _i = 0; _i < data.size(); ++_i)

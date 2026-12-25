@@ -38,3 +38,5 @@ add_metrics_check(audio_interfaces audio_interfaces audio_interfaces audio_inter
     )
 add_metrics_check(software_interface software_interface_lib software_interface_lib software_interface_lib.h SoftwareInterfaceTesting
     testLinuxKernelBoot:uptime_s)
+add_metrics_check(ethernet_switch ethernet_switch_lib ethernet_switch_lib ethernet_switch_lib.h EthernetSwitchTesting
+    )
