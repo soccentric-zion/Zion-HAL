@@ -12,3 +12,5 @@ add_metrics_check(gpu gpu_lib gpu_lib gpu_lib.h GpuTesting
     testGpuThermalThrottlingBehavior:temperature_c)
 add_metrics_check(environmental environmental_lib environmental_lib environmental_lib.h EnvironmentalTesting
     testTemperatureRange:temperature_c)
+add_metrics_check(functional_safety functional_safety_lib functional_safety_lib functional_safety_lib.h FunctionalSafetyTesting
+    testSafetyMonitoring:temperature_c)

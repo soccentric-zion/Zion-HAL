@@ -87,7 +87,9 @@ TestOutput FunctionalSafetyTesting::testEccOnMemories()
         return hal::zynq::skipped("no EDAC memory controller; whether this board's DDR has ECC must be checked on it");
     const std::string uncorrected = hal::zynq::readLine(mc + "/ue_count");
     return hal::zynq::verdict(uncorrected == "0",
-        {"EDAC corrected errors: " + hal::zynq::readLine(mc + "/ce_count"), "EDAC uncorrected errors: " + uncorrected});
+        {"EDAC corrected errors: " + hal::zynq::readLine(mc + "/ce_count"), "EDAC uncorrected errors: " + uncorrected},
+        {{"ecc_corrected_errors", std::strtod(hal::zynq::readLine(mc + "/ce_count").c_str(), nullptr)},
+         {"ecc_uncorrected_errors", std::strtod(uncorrected.c_str(), nullptr)}});
 }
 
 /**
@@ -110,7 +112,8 @@ TestOutput FunctionalSafetyTesting::testSafetyMonitoring()
         return hal::zynq::skipped("no AMS sysmon temperature channel found; read it on the board");
     return hal::zynq::verdict(tempC < ZYNQ_THERMAL_THROTTLE_C,
         {"Die temperature (AMS sysmon): " + std::to_string(tempC) + " °C",
-         "Voltage limits are not judged here."});
+         "Voltage limits are not judged here."},
+        {{"temperature_c", tempC}});
 }
 
 /**
