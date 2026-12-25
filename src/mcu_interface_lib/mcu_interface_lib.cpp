@@ -8,6 +8,7 @@
  */
 
 #include "mcu_interface_lib.h"
+#include "platform/zynq_board.h"
 #include "../platform_zynq.h"
 
 #include <array>
@@ -194,32 +195,13 @@ TestOutput McuInterfaceTesting::testMcuWatchdog()
  */
 TestOutput McuInterfaceTesting::testMcuGpioInterface()
 {
-    std::vector<std::string> data;
-    data.push_back("=== MCU GPIO Interface (Zion platform GPIO header) ===");
-
-    // gpiochip info
-    bool gpioChipOk = mcuPathExists(ZYNQ_GPIOCHIP_PATH);
-    data.push_back(gpioChipOk ? "[PASS] " + std::string(ZYNQ_GPIOCHIP_PATH) + " present"
-                              : "[WARN] GPIO chip not found");
-
-    // Available GPIO lines
-    std::string gpioLines = mcuRunCmd("gpioinfo 2>/dev/null | grep -c 'line'");
-    data.push_back("[INFO] gpioinfo line count: " + gpioLines);
-
-    // MCU interrupt line (typically BCM GPIO25 = physical pin 22)
-    std::string intrLine = mcuRunCmd(
-        "gpioinfo 2>/dev/null | grep -A1 'GPIO25\\|line 25' | head -2");
-    data.push_back(intrLine.empty() ? "[INFO] GPIO25 (MCU IRQ) state not available"
-                                    : "[INFO] GPIO25: " + intrLine);
-
-    {
-        TestOutput _out;
-        _out.status = gpioChipOk ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = gpioChipOk ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    if (!hal::zynq::isZynqMp())
+        return hal::zynq::skipped("not a Zynq UltraScale+ board");
+    const std::string ps = "/sys/bus/platform/devices/ff0a0000.gpio";
+    const bool present = access(ps.c_str(), F_OK) == 0;
+    return hal::zynq::verdict(present,
+        {"Zynq PS GPIO controller (ff0a0000.gpio): " + std::string(present ? "present" : "missing"),
+         "Which line carries an MCU interrupt depends on the carrier design."});
 }
 
 /**
