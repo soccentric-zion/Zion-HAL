@@ -19,3 +19,5 @@ add_zynq_check(sense_hat sense_hat_lib sense_hat_lib sense_hat_lib.h SenseHatTes
     testSenseHatDetection)
 add_zynq_check(ethernet ethernet_lib ethernet_lib ethernet_lib.h EthernetTesting
     testIeee8021qbv testIeee8021qbu)
+add_zynq_check(clock_and_timing clock_and_timing_lib clock_and_timing_lib clock_and_timing_lib.h ClockAndTimingTesting
+    testCameraClockOutput)
