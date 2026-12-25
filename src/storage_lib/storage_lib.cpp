@@ -286,18 +286,8 @@ TestOutput StorageTesting::testSequentialReadPerformance()
     data.push_back("Testing sequential read from: " + std::string(MMCBLK_DEV));
     data.push_back("Transfer size: 32 MB");
 
-    if (!pathExists(MMCBLK_DEV)) {
-        data.push_back("SKIP: SD card not present.");
-        {
-            TestOutput _out;
-            _out.metrics = metrics;
-            _out.status = hal::Status::PASS;
-            _out.severity = hal::Severity::INFO;
-            for (size_t _i = 0; _i < data.size(); ++_i)
-                _out.reason["detail_" + std::to_string(_i)] = data[_i];
-            return _out;
-        }
-    }
+    if (!pathExists(MMCBLK_DEV))
+        return hal::zynq::skipped("no SD card");
 
     double mbps = measureSeqReadMBps(MMCBLK_DEV);
     if (mbps < 0) {
@@ -362,6 +352,8 @@ TestOutput StorageTesting::testSequentialWritePerformance()
     const size_t WRITE_SIZE = 32 * 1024 * 1024; // 32 MB
 
     // Create temp file
+    if (hal::zynq::isRamBacked("/tmp"))
+        return hal::zynq::skipped("/tmp is held in RAM; a write there says nothing about the storage");
     char tmpl[] = "/tmp/hal_storage_test_XXXXXX";
     int fd = mkstemp(tmpl);
     if (fd < 0) {
@@ -439,18 +431,8 @@ TestOutput StorageTesting::testRandomReadIops()
 
     data.push_back("4K random read IOPS test on: " + std::string(MMCBLK_DEV));
 
-    if (!pathExists(MMCBLK_DEV)) {
-        data.push_back("SKIP: SD card not present.");
-        {
-            TestOutput _out;
-            _out.metrics = metrics;
-            _out.status = hal::Status::PASS;
-            _out.severity = hal::Severity::INFO;
-            for (size_t _i = 0; _i < data.size(); ++_i)
-                _out.reason["detail_" + std::to_string(_i)] = data[_i];
-            return _out;
-        }
-    }
+    if (!pathExists(MMCBLK_DEV))
+        return hal::zynq::skipped("no SD card");
 
     int iops = measureRandReadIops(MMCBLK_DEV);
     if (iops < 0) {
@@ -500,6 +482,8 @@ TestOutput StorageTesting::testRandomWriteIops()
 
     data.push_back("4K random write IOPS test (tmpfs /tmp for safety)");
 
+    if (hal::zynq::isRamBacked("/tmp"))
+        return hal::zynq::skipped("/tmp is held in RAM; a write there says nothing about the storage");
     char tmpl[] = "/tmp/hal_randwrite_XXXXXX";
     int fd = mkstemp(tmpl);
     if (fd < 0) {
@@ -576,7 +560,6 @@ TestOutput StorageTesting::testRandomWriteIops()
 TestOutput StorageTesting::testEmmcWearLeveling()
 {
     std::vector<std::string> data;
-    bool passed = true;
 
     data.push_back("SD/microSD wear leveling check (Zion platform uses microSD, not eMMC)");
 
@@ -598,14 +581,8 @@ TestOutput StorageTesting::testEmmcWearLeveling()
     if (!eraseSize.empty()) data.push_back("Preferred erase size: " + eraseSize + " bytes");
 
     data.push_back("PASS: Wear-leveling check complete (software introspection only on microSD).");
-    {
-        TestOutput _out;
-        _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::measured(!mmcHealth.empty(), "the card reports no health data",
+                                 data);
 }
 
 // ---------------------------------------------------------------------------
@@ -637,6 +614,9 @@ TestOutput StorageTesting::testBadBlockManagement()
     }
 
     if (sdErrors == 0) data.push_back("PASS: No bad block errors detected.");
+    if (passed && !(pathExists("/sys/block/mmcblk0")))
+        return hal::zynq::measured(false, "no SD card or eMMC",
+                                     data);
     {
         TestOutput _out;
         _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
@@ -653,38 +633,7 @@ TestOutput StorageTesting::testBadBlockManagement()
 // ---------------------------------------------------------------------------
 TestOutput StorageTesting::testPowerLossProtection()
 {
-    std::vector<std::string> data;
-    bool passed = true;
-
-    data.push_back("Power loss protection check (filesystem journaling)");
-
-    // Check root filesystem type
-    std::string fsType = storRunCmd("findmnt -n -o FSTYPE / 2>/dev/null");
-    data.push_back("Root filesystem type: " + (fsType.empty() ? "(unknown)" : fsType));
-
-    if (fsType == "ext4" || fsType == "btrfs" || fsType == "xfs") {
-        data.push_back("PASS: Journaled filesystem detected — power-loss resilient.");
-    } else if (fsType == "vfat" || fsType == "fat32") {
-        data.push_back("WARNING: FAT filesystem has no journaling — not power-loss resistant.");
-        passed = false;
-    } else {
-        data.push_back("INFO: Filesystem type: " + fsType + " — check journal status manually.");
-    }
-
-    // Check ext4 journal mode
-    std::string e2fsck = storRunCmd("tune2fs -l /dev/mmcblk0p2 2>/dev/null | grep -i 'journal\\|has_journal'");
-    if (!e2fsck.empty()) data.push_back("ext4 journal: " + e2fsck);
-
-    // Check Zion platform PMIC UPS/power-good
-
-    {
-        TestOutput _out;
-        _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("needs power cut during a write");
 }
 
 // ---------------------------------------------------------------------------
@@ -696,6 +645,7 @@ TestOutput StorageTesting::testEmmcTemperatureMonitoring()
     hal::Metrics metrics;
     std::vector<std::string> data;
     bool passed = true;
+    bool deviceRead = false; // only the storage device's own temperature counts
 
     data.push_back("Storage temperature monitoring (Zion platform)");
 
@@ -716,12 +666,14 @@ TestOutput StorageTesting::testEmmcTemperatureMonitoring()
         // Try NVMe hwmon
         std::string nvmeTemp = storRunCmd("nvme smart-log /dev/nvme0n1 2>/dev/null | grep -i 'temperature'");
         if (!nvmeTemp.empty()) {
+            deviceRead = true;
             data.push_back("NVMe temperature: " + nvmeTemp);
         } else {
             // Try hwmon
             long long nvmeTempMC = storReadInt(NVME_HWMON);
             if (nvmeTempMC > 0) {
                 double nvmeC = nvmeTempMC / 1000.0;
+                deviceRead = true;
                 hal::report(metrics, "nvme_temperature_c", static_cast<double>(nvmeC));
                 data.push_back("NVMe temperature (hwmon): " + std::to_string(nvmeC) + " °C");
                 if (nvmeC > NVME_TEMP_MAX_C) {
@@ -735,6 +687,9 @@ TestOutput StorageTesting::testEmmcTemperatureMonitoring()
     }
 
     data.push_back(passed ? "PASS: Storage temperature within limits." : "FAIL: Temperature issue detected.");
+    if (passed && !deviceRead)
+        return hal::zynq::measured(false, "no storage device reports a temperature",
+                                     data, metrics);
     {
         TestOutput _out;
         _out.metrics = metrics;
@@ -804,18 +759,8 @@ TestOutput StorageTesting::testNvmeReadwritePerformance()
     std::vector<std::string> data;
     bool passed = true;
 
-    if (!pathExists(NVME_DEV)) {
-        data.push_back("SKIP: NVMe not present — test not applicable.");
-        {
-            TestOutput _out;
-            _out.metrics = metrics;
-            _out.status = hal::Status::PASS;
-            _out.severity = hal::Severity::INFO;
-            for (size_t _i = 0; _i < data.size(); ++_i)
-                _out.reason["detail_" + std::to_string(_i)] = data[_i];
-            return _out;
-        }
-    }
+    if (!pathExists(NVME_DEV))
+        return hal::zynq::skipped("no NVMe drive");
 
     data.push_back("NVMe sequential performance (32 MB sequential read)");
 
@@ -844,6 +789,8 @@ TestOutput StorageTesting::testNvmeReadwritePerformance()
     }
 
     // Write test to tmpfs
+    if (hal::zynq::isRamBacked("/tmp"))
+        return hal::zynq::skipped("/tmp is held in RAM; a write there says nothing about the storage");
     char tmpl[] = "/tmp/hal_nvme_write_XXXXXX";
     int fd = mkstemp(tmpl);
     if (fd >= 0) {
@@ -886,18 +833,8 @@ TestOutput StorageTesting::testNvmeThermalThrottling()
     std::vector<std::string> data;
     bool passed = true;
 
-    if (!pathExists(NVME_DEV)) {
-        data.push_back("SKIP: NVMe not present.");
-        {
-            TestOutput _out;
-            _out.metrics = metrics;
-            _out.status = hal::Status::PASS;
-            _out.severity = hal::Severity::INFO;
-            for (size_t _i = 0; _i < data.size(); ++_i)
-                _out.reason["detail_" + std::to_string(_i)] = data[_i];
-            return _out;
-        }
-    }
+    if (!pathExists(NVME_DEV))
+        return hal::zynq::skipped("no NVMe drive");
 
     data.push_back("NVMe thermal throttling check");
 
@@ -950,39 +887,7 @@ TestOutput StorageTesting::testNvmeThermalThrottling()
 // ---------------------------------------------------------------------------
 TestOutput StorageTesting::testHotplugCapability()
 {
-    std::vector<std::string> data;
-    bool passed = true;
-
-    data.push_back("Storage hotplug capability check");
-
-    // SD card hotplug: Zion platform has a push-push SD slot with detection
-    std::string sdDetect = storReadFile(MMCBLK_SYSFS + std::string("/device/uevent"));
-    if (!sdDetect.empty()) {
-        data.push_back("SD uevent: available (hotplug supported via mmc driver)");
-    } else {
-        data.push_back("SD uevent: not accessible (may be permanently inserted)");
-    }
-
-    // USB storage hotplug
-    std::string usbStorage = storRunCmd("ls /dev/sd* 2>/dev/null | head -5");
-    if (!usbStorage.empty()) data.push_back("USB storage devices: " + usbStorage);
-
-    // Check udevadm monitor capability
-    bool udevPresent = pathExists("/usr/bin/udevadm") || pathExists("/bin/udevadm");
-    data.push_back("udevadm (hotplug manager): " + std::string(udevPresent ? "present" : "not found"));
-
-    // NVMe hotplug: PCIe Gen3 on Zion platform does not support native hotplug
-    data.push_back("INFO: Zion platform NVMe/PCIe does not support hot-plug in PL fabric implementation.");
-    data.push_back("      SD card supports software-initiated remove/insert detection.");
-
-    {
-        TestOutput _out;
-        _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("needs a drive plugged and unplugged");
 }
 
 // ---------------------------------------------------------------------------
@@ -992,7 +897,6 @@ TestOutput StorageTesting::testHotplugCapability()
 TestOutput StorageTesting::testStorageEncryptionSupport()
 {
     std::vector<std::string> data;
-    bool passed = true;
 
     data.push_back("Storage encryption support check (Zion platform — software encryption via dm-crypt)");
 
@@ -1027,14 +931,8 @@ TestOutput StorageTesting::testStorageEncryptionSupport()
         data.push_back("INFO: Install cryptsetup: add cryptsetup to the image");
     }
 
-    {
-        TestOutput _out;
-        _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::measured(!luksDevs.empty(), "no encrypted volume is open",
+                                 data);
 }
 
 /**

@@ -17,6 +17,7 @@
 #include <fstream>
 #include <algorithm>
 #include <string>
+#include <sys/vfs.h>
 #include <utility>
 #include <vector>
 
@@ -86,6 +87,14 @@ inline std::vector<std::string> listDir(const std::string& path)
     }
     std::sort(names.begin(), names.end());
     return names;
+}
+
+/** True when `path` is on tmpfs or ramfs, so writing there times memory, not storage. */
+inline bool isRamBacked(const std::string& path)
+{
+    struct statfs info {};
+    return statfs(path.c_str(), &info) == 0 &&
+           (info.f_type == 0x01021994 /* tmpfs */ || info.f_type == static_cast<decltype(info.f_type)>(0x858458f6) /* ramfs */);
 }
 
 /** Where the readers below look; the host tests point it at a made-up tree. */
