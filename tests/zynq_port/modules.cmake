@@ -25,3 +25,5 @@ add_zynq_check(system_memory system_memory_lib system_memory_lib system_memory_l
     testMemoryClockFrequency)
 add_zynq_check(communication_interface communication_interface_lib communication_interface_lib communication_interface_lib.h CommunicationInterfaceTesting
     )
+add_zynq_check(storage storage_lib storage_lib storage_lib.h StorageTesting
+    )

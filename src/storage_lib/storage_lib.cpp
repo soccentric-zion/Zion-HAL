@@ -7,6 +7,7 @@
  * @copyright (C) SOCCENTRIC LLC */
 
 #include "storage_lib.h"
+#include "platform/zynq_board.h"
 #include "../platform_zynq.h"
 
 #include <algorithm>
@@ -729,7 +730,7 @@ TestOutput StorageTesting::testNvmeSsdDetection()
     std::vector<std::string> data;
     bool passed = true;
 
-    data.push_back("NVMe SSD detection (Zion platform PCIe Gen3 x1 M.2 M-key)");
+    data.push_back("NVMe SSD detection");
 
     bool nvmeDev    = pathExists(NVME_DEV);
     bool nvmeSysfs  = pathExists(NVME_SYSFS);
@@ -740,18 +741,7 @@ TestOutput StorageTesting::testNvmeSsdDetection()
     data.push_back("NVMe class (/sys/class/nvme/nvme0): " + std::string(nvmeClass ? "present" : "absent"));
 
     if (!nvmeDev && !nvmeSysfs) {
-        data.push_back("INFO: No NVMe detected. Install NVMe in PCIe M.2 slot and enable:");
-        data.push_back("      dtparam=pciex1_gen=3  in /boot/firmware/config.txt");
-        data.push_back("      Reboot required after config change.");
-        // Not a hard failure — NVMe is optional on Zion platform
-        {
-            TestOutput _out;
-            _out.status = hal::Status::PASS;
-            _out.severity = hal::Severity::INFO;
-            for (size_t _i = 0; _i < data.size(); ++_i)
-                _out.reason["detail_" + std::to_string(_i)] = data[_i];
-            return _out;
-        }
+        return hal::zynq::skipped("no NVMe drive; the Kria starter carriers have no M.2 slot");
     }
 
     // Read NVMe model name
@@ -984,7 +974,7 @@ TestOutput StorageTesting::testStorageEncryptionSupport()
     if (!luksDevs.empty()) data.push_back("Active LUKS/encrypted volumes: " + luksDevs);
     else data.push_back("Active LUKS volumes: none detected");
 
-    // Check hardware AES (Zynq PS Cortex-A76 has AES-NI equivalent)
+    // CPU AES instructions, if the kernel reports them
     std::string cpuAes = storRunCmd("grep -m1 aes /proc/cpuinfo 2>/dev/null");
     if (!cpuAes.empty()) data.push_back("CPU AES acceleration: " + cpuAes);
 
@@ -994,13 +984,12 @@ TestOutput StorageTesting::testStorageEncryptionSupport()
 
     // Check TPM for key storage
     bool tpmPresent = pathExists("/dev/tpm0") || pathExists("/dev/tpmrm0");
-    data.push_back("TPM device: " + std::string(tpmPresent ? "present" : "not found (Zion platform has no onboard TPM)"));
+    data.push_back("TPM device: " + std::string(tpmPresent ? "present" : "not found "));
 
-    data.push_back("NOTE: Zion platform Zynq PS provides AES via ARMv8 crypto extensions.");
-    data.push_back("      Full disk encryption requires LUKS2 + cryptsetup on Pi OS.");
+    data.push_back("Full disk encryption requires LUKS2 and cryptsetup in the image.");
 
     if (!cryptSetup && dmCrypt.empty()) {
-        data.push_back("INFO: Install cryptsetup: sudo apt install cryptsetup");
+        data.push_back("INFO: Install cryptsetup: add cryptsetup to the image");
     }
 
     {
