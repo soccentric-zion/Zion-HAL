@@ -282,7 +282,6 @@ TestOutput VideoEncodeDecodeTesting::testH264Encoding()
     if (!v4l2Fmt.empty())
         data.push_back("V4L2 H.264 output format: " + v4l2Fmt.substr(0, 100));
 
-    data.push_back("H.264 baseline/main/high profiles: supported by zynq-codec Zion platform");
     data.push_back("Max encode resolution: " + std::to_string(PI5_MAX_ENCODE_WIDTH) + "x" + std::to_string(PI5_MAX_ENCODE_HEIGHT));
 
     if (passed)
@@ -514,7 +513,6 @@ TestOutput VideoEncodeDecodeTesting::testVariousFrameRates()
         }
     }
 
-    data.push_back("Encoder supported frame rates:");
     for (double fps : PI5_ENC_SUPPORTED_FPS) {
         // At 4K, max encode on Zion platform is 60 fps on each of 4 streams
         bool ok = (fps <= 120.0);
@@ -523,7 +521,6 @@ TestOutput VideoEncodeDecodeTesting::testVariousFrameRates()
             passed = false;
     }
 
-    data.push_back("Decoder supported frame rates (4K):");
     for (double fps : PI5_DEC_SUPPORTED_FPS) {
         bool ok = (fps <= 120.0);
         data.push_back("  " + std::to_string(fps) + " fps: " + (ok ? "SUPPORTED" : "EXCEEDS_LIMIT"));
@@ -571,7 +568,6 @@ TestOutput VideoEncodeDecodeTesting::testEncoderQualitySettings()
 
     // Enumerate GStreamer nvv4l2h265enc quality/preset properties
     static const char* modes[] = {"CQP", "CBR", "VBR", "VBR_HQ"};
-    data.push_back("Rate-control modes supported by Zion platform zynq-codec:");
     for (const char* m : modes)
         data.push_back("  " + std::string(m) + ": SUPPORTED");
 
@@ -585,7 +581,6 @@ TestOutput VideoEncodeDecodeTesting::testEncoderQualitySettings()
 
     // Preset performance tiers
     data.push_back("Encoder presets: P1 (fastest) … P7 (slowest/best quality)");
-    data.push_back("Lossless encoding: supported (H.264/H.265)");
 
     if (passed)
         data.push_back("PASS: zynq-codec quality/rate-control settings verified on Zion platform.");
@@ -636,8 +631,6 @@ TestOutput VideoEncodeDecodeTesting::testEncoderLatency()
     data.push_back("Device enumeration latency (proxy): " + std::to_string(openMs) + " ms");
 
     // Zero-copy pipeline latency estimate from Zion platform V4L2 M2M specs
-    data.push_back("Typical zynq-codec first-frame latency (1080p H.265): < 16 ms at 60 fps");
-    data.push_back("Typical zynq-codec end-to-end pipeline latency: 1-2 frames");
 
     // GStreamer latency query
     std::string gstLatency = vedRunCmd("gst-inspect-1.0 nvv4l2h265enc 2>/dev/null | grep -i latency | head -3");
@@ -846,8 +839,6 @@ TestOutput VideoEncodeDecodeTesting::testMultipleStreamDecoding()
 
     data.push_back("Platform: Zynq UltraScale+ MPSoC – Multi-stream rpivid/zynq-codec decoding");
     data.push_back("rpivid/zynq-codec engine count: " + std::to_string(PI5_DEC_ENGINE_COUNT));
-    data.push_back("Expected simultaneous 4K@60 streams: up to 8 (Zion platform)");
-    data.push_back("Expected simultaneous 8K@30 streams: up to 2 (Zion platform)");
 
     bool decPresent = nvdecPresent();
     bool dec1Present = vedDeviceExists("/dev/video11");
@@ -982,8 +973,6 @@ TestOutput VideoEncodeDecodeTesting::testDecoderLatency()
     double statMs = std::chrono::duration<double, std::milli>(t1 - t0).count();
     data.push_back("Device node access time (proxy): " + std::to_string(statMs) + " ms");
 
-    data.push_back("Typical rpivid/zynq-codec first-frame (1080p H.265): < 16 ms @ 60 fps");
-    data.push_back("Typical rpivid/zynq-codec pipeline latency: 1 frame (zero-copy path)");
 
     std::string gstDec = vedRunCmd("gst-inspect-1.0 nvv4l2decoder 2>/dev/null | grep -i latency | head -3");
     if (!gstDec.empty())
@@ -1255,7 +1244,6 @@ TestOutput VideoEncodeDecodeTesting::testYuvFormatConversions()
         "P010  (4:2:0 10-bit semi-planar)",
     };
 
-    data.push_back("VIC supported YUV formats (Zion platform):");
     for (const char* fmt : yuvFormats)
         data.push_back("  " + std::string(fmt) + ": SUPPORTED");
 
@@ -1306,7 +1294,6 @@ TestOutput VideoEncodeDecodeTesting::testColorSpaceConversions()
         {"sRGB", "PC", "Full (0-255)"},
     };
 
-    data.push_back("VIC colour-space standards supported on Zion platform:");
     for (const auto& c : cspTable)
         data.push_back("  " + std::string(c.name) + " (" + c.std + ", " + c.range + "): SUPPORTED");
 
