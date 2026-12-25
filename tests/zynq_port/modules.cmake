@@ -39,3 +39,5 @@ add_zynq_check(display_interfaces display_interfaces display_interfaces display_
     testVariousResolutions testVariousRefreshRates testHdrSupport)
 add_zynq_check(environmental environmental_lib environmental_lib environmental_lib.h EnvironmentalTesting
     testTemperatureRange testHumidityResistance testEmiemcCompliance)
+add_zynq_check(external_connector external_connector_lib external_connector_lib external_connector_lib.h ExternalConnectorTesting
+    testKl15PowerInput testConnectorContactResistance)

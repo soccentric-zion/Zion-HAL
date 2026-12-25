@@ -10,6 +10,7 @@
  */
 
 #include "external_connector_lib.h"
+#include "platform/zynq_board.h"
 #include "../platform_zynq.h"
 
 #include <array>
@@ -92,27 +93,7 @@ ExternalConnectorTesting::~ExternalConnectorTesting()
  */
 TestOutput ExternalConnectorTesting::testKl15PowerInput()
 {
-    std::vector<std::string> data;
-    data.push_back("=== KL15 Power Input (Zion platform USB-C 5V proxy) ===");
-    data.push_back("[INFO] Automotive KL15 (ignition 12V) → Zion platform maps to USB-C 5V input");
-
-    std::string throttle = ecRunCmd("vcgencmd get_throttled 2>/dev/null");
-    bool uvOk = !throttle.empty() && throttle == "throttled=0x0";
-    data.push_back(uvOk ? "[PASS] No under-voltage (KL15 analogue healthy)"
-                        : "[INFO] Throttle: " + throttle);
-
-    // Power supply sysfs
-    std::string psList = ecRunCmd("ls /sys/class/power_supply/ 2>/dev/null");
-    data.push_back(psList.empty() ? "[INFO] No power_supply entries" : "[INFO] Power supply: " + psList);
-
-    {
-        TestOutput _out;
-        _out.status = uvOk ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = uvOk ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("the Kria carriers have no KL15 input");
 }
 
 /**
@@ -250,55 +231,15 @@ TestOutput ExternalConnectorTesting::testConnectorRetentionForce()
  */
 TestOutput ExternalConnectorTesting::testConnectorContactResistance()
 {
-    std::vector<std::string> data;
-    data.push_back("=== Connector Contact Resistance (Zion platform) ===");
-    data.push_back("[INFO] Contact resistance requires milli-ohmmeter (e.g. Keithley 2400)");
-    data.push_back("[INFO] Spec: < 30 mΩ per pin at rated current for GPIO header");
-    data.push_back("[INFO] USB-C: < 10 mΩ (USB PD spec); HDMI: < 15 mΩ; CSI FPC: < 50 mΩ");
-
-    // Check for elevated resistance indicators (voltage drop proxy via throttle flag)
-    std::string throttle = ecRunCmd("vcgencmd get_throttled 2>/dev/null");
-    bool uvClean = !throttle.empty() && throttle == "throttled=0x0";
-    data.push_back(uvClean ? "[PASS] No under-voltage (contact resistance likely OK)"
-                           : "[INFO] Under-voltage flag set (possible poor connector): " + throttle);
-
-    {
-        TestOutput _out;
-        _out.status = uvClean ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = uvClean ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("needs a milliohm meter on the connector");
 }
 
 /**
- * @brief 12V ASIL QS-R power rail (N/A on Zion platform — proxy via vcgencmd voltages).
+ * @brief 12V ASIL QS-R power rail (N/A on Zion platform — not on this board).
  */
 TestOutput ExternalConnectorTesting::test12vAsilQsRPower()
 {
-    std::vector<std::string> data;
-    data.push_back("=== 12V ASIL QS-R Power (Zion platform proxy) ===");
-    data.push_back("[INFO] 12V ASIL QS-R rail is automotive-specific; Zion platform runs on 5V USB-C");
-
-    // vcgencmd voltage readings as proxy
-    static const std::vector<std::string> rails = {"core", "sdram_c", "sdram_i", "sdram_p"};
-    for (const auto& rail : rails)
-    {
-        std::string v = ecRunCmd("vcgencmd measure_volts " + rail + " 2>/dev/null");
-        if (!v.empty())
-            data.push_back("[INFO] " + rail + ": " + v);
-    }
-
-    data.push_back("[INFO] For 12V ASIL-rated supply use TI TPS65381A / NXP FS84 PMIC");
-    {
-        TestOutput _out;
-        _out.status = hal::Status::PASS;
-        _out.severity = hal::Severity::INFO;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("the Kria carriers have no ASIL QS-R 12 V rail");
 }
 
 /**
@@ -447,8 +388,6 @@ TestOutput ExternalConnectorTesting::testCc1j709()
     data.push_back(camDev ? "[PASS] /dev/video0 present (camera connected to CAM1)"
                           : "[INFO] /dev/video0 absent (no camera on CAM1)");
 
-    std::string lcCams = ecRunCmd("libcamera-hello --list-cameras 2>/dev/null | head -3");
-    data.push_back(lcCams.empty() ? "[INFO] No libcamera cameras" : "[INFO] " + lcCams);
 
     {
         TestOutput _out;
