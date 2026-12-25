@@ -2,3 +2,5 @@ add_metrics_check(cpu cpu_lib cpu_lib cpu_lib.h CpuTesting
     testAll12CpuCoresFunctionality:cores_online testCpuThermalThrottling:temperature_c testL1Cache:latency_ns testL2Cache:latency_ns,bandwidth_gbps testContextSwitchingPerformance:context_switch_us testInterruptLatency:jitter_avg_us,jitter_max_us)
 add_metrics_check(system_memory system_memory_lib system_memory_lib system_memory_lib.h SystemMemoryTesting
     testAll64gbMemoryAccessibility:total_memory_gb testMemoryBandwidth:bandwidth_gbps testRandomReadwritePerformance:latency_ns)
+add_metrics_check(storage storage_lib storage_lib storage_lib.h StorageTesting
+    testFullCapacityVerification:filesystem_total_gb,filesystem_free_gb testSequentialWritePerformance:write_mbps testRandomWriteIops:write_iops)

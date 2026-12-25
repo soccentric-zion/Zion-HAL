@@ -223,6 +223,7 @@ TestOutput StorageTesting::testEmmc51InterfaceFunctionality()
 // ---------------------------------------------------------------------------
 TestOutput StorageTesting::testFullCapacityVerification()
 {
+    hal::Metrics metrics;
     std::vector<std::string> data;
     bool passed = true;
 
@@ -246,7 +247,9 @@ TestOutput StorageTesting::testFullCapacityVerification()
     if (statvfs("/", &sv) == 0) {
         double totalGB = static_cast<double>(sv.f_blocks) * sv.f_frsize / (1024.0 * 1024.0 * 1024.0);
         double freeGB  = static_cast<double>(sv.f_bfree)  * sv.f_frsize / (1024.0 * 1024.0 * 1024.0);
+        hal::report(metrics, "filesystem_total_gb", static_cast<double>(totalGB));
         data.push_back("Root filesystem total: " + std::to_string(totalGB) + " GB");
+        hal::report(metrics, "filesystem_free_gb", static_cast<double>(freeGB));
         data.push_back("Root filesystem free:  " + std::to_string(freeGB)  + " GB");
     }
 
@@ -261,6 +264,7 @@ TestOutput StorageTesting::testFullCapacityVerification()
 
     {
         TestOutput _out;
+        _out.metrics = metrics;
         _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
         _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
         for (size_t _i = 0; _i < data.size(); ++_i)
@@ -275,6 +279,7 @@ TestOutput StorageTesting::testFullCapacityVerification()
 // ---------------------------------------------------------------------------
 TestOutput StorageTesting::testSequentialReadPerformance()
 {
+    hal::Metrics metrics;
     std::vector<std::string> data;
     bool passed = true;
 
@@ -285,6 +290,7 @@ TestOutput StorageTesting::testSequentialReadPerformance()
         data.push_back("SKIP: SD card not present.");
         {
             TestOutput _out;
+            _out.metrics = metrics;
             _out.status = hal::Status::PASS;
             _out.severity = hal::Severity::INFO;
             for (size_t _i = 0; _i < data.size(); ++_i)
@@ -298,6 +304,7 @@ TestOutput StorageTesting::testSequentialReadPerformance()
         data.push_back("FAIL: Could not read from " + std::string(MMCBLK_DEV) + " (permission denied?)");
         {
             TestOutput _out;
+            _out.metrics = metrics;
             _out.status = hal::Status::FAIL;
             _out.severity = hal::Severity::ERROR;
             for (size_t _i = 0; _i < data.size(); ++_i)
@@ -306,6 +313,7 @@ TestOutput StorageTesting::testSequentialReadPerformance()
         }
     }
 
+    hal::report(metrics, "read_mbps", static_cast<double>(mbps));
     data.push_back("Sequential read speed: " + std::to_string(mbps) + " MB/s");
     data.push_back("Minimum threshold: " + std::to_string(SD_MIN_SEQ_READ_MBS) + " MB/s");
 
@@ -330,6 +338,7 @@ TestOutput StorageTesting::testSequentialReadPerformance()
 
     {
         TestOutput _out;
+        _out.metrics = metrics;
         _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
         _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
         for (size_t _i = 0; _i < data.size(); ++_i)
@@ -344,6 +353,7 @@ TestOutput StorageTesting::testSequentialReadPerformance()
 // ---------------------------------------------------------------------------
 TestOutput StorageTesting::testSequentialWritePerformance()
 {
+    hal::Metrics metrics;
     std::vector<std::string> data;
     bool passed = true;
 
@@ -358,6 +368,7 @@ TestOutput StorageTesting::testSequentialWritePerformance()
         data.push_back("FAIL: Could not create temp file for write test.");
         {
             TestOutput _out;
+            _out.metrics = metrics;
             _out.status = hal::Status::FAIL;
             _out.severity = hal::Severity::ERROR;
             for (size_t _i = 0; _i < data.size(); ++_i)
@@ -386,6 +397,7 @@ TestOutput StorageTesting::testSequentialWritePerformance()
 
     data.push_back("Write test target: /tmp (tmpfs, safe for benchmarking)");
     data.push_back("Written: " + std::to_string(written / (1024 * 1024)) + " MB in " + std::to_string(elapsed) + " s");
+    hal::report(metrics, "write_mbps", static_cast<double>(mbps));
     data.push_back("Write throughput: " + std::to_string(mbps) + " MB/s");
 
     // Report SD card speed class
@@ -406,6 +418,7 @@ TestOutput StorageTesting::testSequentialWritePerformance()
 
     {
         TestOutput _out;
+        _out.metrics = metrics;
         _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
         _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
         for (size_t _i = 0; _i < data.size(); ++_i)
@@ -420,6 +433,7 @@ TestOutput StorageTesting::testSequentialWritePerformance()
 // ---------------------------------------------------------------------------
 TestOutput StorageTesting::testRandomReadIops()
 {
+    hal::Metrics metrics;
     std::vector<std::string> data;
     bool passed = true;
 
@@ -429,6 +443,7 @@ TestOutput StorageTesting::testRandomReadIops()
         data.push_back("SKIP: SD card not present.");
         {
             TestOutput _out;
+            _out.metrics = metrics;
             _out.status = hal::Status::PASS;
             _out.severity = hal::Severity::INFO;
             for (size_t _i = 0; _i < data.size(); ++_i)
@@ -442,6 +457,7 @@ TestOutput StorageTesting::testRandomReadIops()
         data.push_back("FAIL: Could not open device for random read.");
         {
             TestOutput _out;
+            _out.metrics = metrics;
             _out.status = hal::Status::FAIL;
             _out.severity = hal::Severity::ERROR;
             for (size_t _i = 0; _i < data.size(); ++_i)
@@ -450,6 +466,7 @@ TestOutput StorageTesting::testRandomReadIops()
         }
     }
 
+    hal::report(metrics, "read_iops", static_cast<double>(iops));
     data.push_back("4K random read IOPS: " + std::to_string(iops));
     data.push_back("Minimum threshold: " + std::to_string(SD_MIN_RAND_READ_IOPS));
 
@@ -462,6 +479,7 @@ TestOutput StorageTesting::testRandomReadIops()
 
     {
         TestOutput _out;
+        _out.metrics = metrics;
         _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
         _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
         for (size_t _i = 0; _i < data.size(); ++_i)
@@ -476,6 +494,7 @@ TestOutput StorageTesting::testRandomReadIops()
 // ---------------------------------------------------------------------------
 TestOutput StorageTesting::testRandomWriteIops()
 {
+    hal::Metrics metrics;
     std::vector<std::string> data;
     bool passed = true;
 
@@ -487,6 +506,7 @@ TestOutput StorageTesting::testRandomWriteIops()
         data.push_back("FAIL: Cannot create temp file.");
         {
             TestOutput _out;
+            _out.metrics = metrics;
             _out.status = hal::Status::FAIL;
             _out.severity = hal::Severity::ERROR;
             for (size_t _i = 0; _i < data.size(); ++_i)
@@ -501,6 +521,7 @@ TestOutput StorageTesting::testRandomWriteIops()
         data.push_back("FAIL: Cannot allocate temp file.");
         {
             TestOutput _out;
+            _out.metrics = metrics;
             _out.status = hal::Status::FAIL;
             _out.severity = hal::Severity::ERROR;
             for (size_t _i = 0; _i < data.size(); ++_i)
@@ -525,6 +546,7 @@ TestOutput StorageTesting::testRandomWriteIops()
     unlink(tmpl);
 
     iops /= 2; // per second
+    hal::report(metrics, "write_iops", static_cast<double>(iops));
     data.push_back("4K random write IOPS (tmpfs): " + std::to_string(iops));
     data.push_back("Minimum threshold: " + std::to_string(SD_MIN_RAND_WRITE_IOPS));
 
@@ -537,6 +559,7 @@ TestOutput StorageTesting::testRandomWriteIops()
 
     {
         TestOutput _out;
+        _out.metrics = metrics;
         _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
         _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
         for (size_t _i = 0; _i < data.size(); ++_i)
@@ -670,6 +693,7 @@ TestOutput StorageTesting::testPowerLossProtection()
 // ---------------------------------------------------------------------------
 TestOutput StorageTesting::testEmmcTemperatureMonitoring()
 {
+    hal::Metrics metrics;
     std::vector<std::string> data;
     bool passed = true;
 
@@ -679,6 +703,7 @@ TestOutput StorageTesting::testEmmcTemperatureMonitoring()
     long long socTempMC = storReadInt("/sys/class/thermal/thermal_zone0/temp");
     if (socTempMC > 0) {
         double socC = socTempMC / 1000.0;
+        hal::report(metrics, "temperature_c", static_cast<double>(socC));
         data.push_back("Zynq PS SoC temperature: " + std::to_string(socC) + " °C");
         if (socC > 80.0) {
             passed = false;
@@ -697,6 +722,7 @@ TestOutput StorageTesting::testEmmcTemperatureMonitoring()
             long long nvmeTempMC = storReadInt(NVME_HWMON);
             if (nvmeTempMC > 0) {
                 double nvmeC = nvmeTempMC / 1000.0;
+                hal::report(metrics, "nvme_temperature_c", static_cast<double>(nvmeC));
                 data.push_back("NVMe temperature (hwmon): " + std::to_string(nvmeC) + " °C");
                 if (nvmeC > NVME_TEMP_MAX_C) {
                     passed = false;
@@ -711,6 +737,7 @@ TestOutput StorageTesting::testEmmcTemperatureMonitoring()
     data.push_back(passed ? "PASS: Storage temperature within limits." : "FAIL: Temperature issue detected.");
     {
         TestOutput _out;
+        _out.metrics = metrics;
         _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
         _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
         for (size_t _i = 0; _i < data.size(); ++_i)
@@ -773,6 +800,7 @@ TestOutput StorageTesting::testNvmeSsdDetection()
 // ---------------------------------------------------------------------------
 TestOutput StorageTesting::testNvmeReadwritePerformance()
 {
+    hal::Metrics metrics;
     std::vector<std::string> data;
     bool passed = true;
 
@@ -780,6 +808,7 @@ TestOutput StorageTesting::testNvmeReadwritePerformance()
         data.push_back("SKIP: NVMe not present — test not applicable.");
         {
             TestOutput _out;
+            _out.metrics = metrics;
             _out.status = hal::Status::PASS;
             _out.severity = hal::Severity::INFO;
             for (size_t _i = 0; _i < data.size(); ++_i)
@@ -795,6 +824,7 @@ TestOutput StorageTesting::testNvmeReadwritePerformance()
         data.push_back("FAIL: Cannot read NVMe device (permissions?).");
         {
             TestOutput _out;
+            _out.metrics = metrics;
             _out.status = hal::Status::FAIL;
             _out.severity = hal::Severity::ERROR;
             for (size_t _i = 0; _i < data.size(); ++_i)
@@ -802,6 +832,7 @@ TestOutput StorageTesting::testNvmeReadwritePerformance()
             return _out;
         }
     }
+    hal::report(metrics, "read_mbps", static_cast<double>(readMbps));
     data.push_back("NVMe sequential read: " + std::to_string(readMbps) + " MB/s");
     data.push_back("Minimum: " + std::to_string(NVME_MIN_SEQ_READ_MBS) + " MB/s");
 
@@ -830,11 +861,13 @@ TestOutput StorageTesting::testNvmeReadwritePerformance()
             std::chrono::high_resolution_clock::now() - t0).count();
         close(fd); unlink(tmpl);
         double wMbps = (el > 0 && wr > 0) ? wr / (1024.0 * 1024.0) / el : 0.0;
+        hal::report(metrics, "tmpfs_write_mbps", static_cast<double>(wMbps));
         data.push_back("Write benchmark (tmpfs): " + std::to_string(wMbps) + " MB/s");
     }
 
     {
         TestOutput _out;
+        _out.metrics = metrics;
         _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
         _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
         for (size_t _i = 0; _i < data.size(); ++_i)
@@ -849,6 +882,7 @@ TestOutput StorageTesting::testNvmeReadwritePerformance()
 // ---------------------------------------------------------------------------
 TestOutput StorageTesting::testNvmeThermalThrottling()
 {
+    hal::Metrics metrics;
     std::vector<std::string> data;
     bool passed = true;
 
@@ -856,6 +890,7 @@ TestOutput StorageTesting::testNvmeThermalThrottling()
         data.push_back("SKIP: NVMe not present.");
         {
             TestOutput _out;
+            _out.metrics = metrics;
             _out.status = hal::Status::PASS;
             _out.severity = hal::Severity::INFO;
             for (size_t _i = 0; _i < data.size(); ++_i)
@@ -883,6 +918,7 @@ TestOutput StorageTesting::testNvmeThermalThrottling()
         long long tempMC = storReadInt(NVME_HWMON);
         if (tempMC > 0) {
             double tempC = tempMC / 1000.0;
+            hal::report(metrics, "temperature_c", static_cast<double>(tempC));
             data.push_back("NVMe temperature (hwmon): " + std::to_string(tempC) + " °C");
             if (tempC > NVME_TEMP_MAX_C) {
                 passed = false;
@@ -899,6 +935,7 @@ TestOutput StorageTesting::testNvmeThermalThrottling()
     data.push_back(passed ? "PASS: NVMe thermal check passed." : "FAIL: NVMe thermal issue.");
     {
         TestOutput _out;
+        _out.metrics = metrics;
         _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
         _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
         for (size_t _i = 0; _i < data.size(); ++_i)
