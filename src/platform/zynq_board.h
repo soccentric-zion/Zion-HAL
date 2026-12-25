@@ -12,6 +12,7 @@
 #include "lib_base.h"
 
 #include <cmath>
+#include <cstdlib>
 #include <dirent.h>
 #include <fstream>
 #include <algorithm>
@@ -148,6 +149,23 @@ inline double dieTemperatureC(const std::string& sys = "/sys")
         if (std::isnan(hottest) || reading.value > hottest)
             hottest = reading.value;
     return hottest;
+}
+
+/**
+ * Power drawn by the Kria SOM in watts, from the INA260 on the carrier, or NaN
+ * when the board has no such sensor.
+ */
+inline double somPowerW(const std::string& sys = "/sys")
+{
+    const std::string root = sys + "/class/hwmon";
+    for (const auto& device : listDir(root)) {
+        if (readLine(root + "/" + device + "/name").find("ina260") == std::string::npos)
+            continue;
+        const std::string microwatts = readLine(root + "/" + device + "/power1_input");
+        if (!microwatts.empty())
+            return std::strtod(microwatts.c_str(), nullptr) / 1e6;
+    }
+    return NAN;
 }
 
 } // namespace zynq

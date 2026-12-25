@@ -46,6 +46,12 @@ int main()
            "voltage keeps the driver's label");
     expect(std::fabs(hal::zynq::dieTemperatureC(sys.string()) - 40.0) < 1e-6, "die temperature");
 
+    expect(std::isnan(hal::zynq::somPowerW(sys.string())), "no power without an INA260");
+    fs::create_directories(sys / "class/hwmon/hwmon3");
+    write(sys / "class/hwmon/hwmon3/name", "ina260_u14\n");
+    write(sys / "class/hwmon/hwmon3/power1_input", "4200000\n");
+    expect(std::fabs(hal::zynq::somPowerW(sys.string()) - 4.2) < 1e-6, "INA260 reports microwatts");
+
     write(sys / "firmware/devicetree/base/compatible", std::string("xlnx,zynqmp-sk-kv260\0xlnx,zynqmp\0", 33));
     expect(hal::zynq::isZynqMp(sys.string()), "ZynqMP compatible string");
     expect(!hal::zynq::isZynqMp((sys / "nothing").string()), "no device tree");
