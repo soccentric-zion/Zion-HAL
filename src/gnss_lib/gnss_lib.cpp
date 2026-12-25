@@ -226,7 +226,6 @@ TestOutput GnssTesting::testPositionAccuracy()
         data.push_back("[INFO] No GGA data — cannot assess position accuracy");
     }
 
-    data.push_back("[INFO] Typical L1 single-band accuracy: 2–5 m CEP; RTK: <10 cm");
     if (readHdop < 0)
         return hal::zynq::measured(false, "no HDOP from a GNSS receiver", data, metrics);
     return hal::zynq::verdict(readHdop < 2.0, data, metrics);
