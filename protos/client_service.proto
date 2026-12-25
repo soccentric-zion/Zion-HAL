@@ -109,6 +109,8 @@ message HelloReport {
   string hal_version            = 3;
   string os_version             = 4;
   repeated ActiveRunInfo runs   = 5;
+  string hostname               = 6;
+  string model                  = 7;  // device-tree model
 }
 
 message ActiveRunInfo {
