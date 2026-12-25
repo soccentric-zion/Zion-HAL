@@ -104,8 +104,8 @@ TestOutput SystemIntegrationTesting::testConcurrentOperationOfAllSubsystems()
                    " MB  free: " + std::to_string(freeMb) + " MB");
 
     // Network: eth0 TX bytes (if up)
-    std::string txB = siReadFile("/sys/class/net/eth0/statistics/tx_bytes");
-    data.push_back(txB.empty() ? "[INFO] eth0 not active" : "[INFO] eth0 TX bytes: " + txB);
+    std::string txB = siReadFile(hal::zynq::onEth("/sys/class/net/eth0/statistics/tx_bytes"));
+    data.push_back(txB.empty() ? hal::zynq::onEth("[INFO] eth0 not active") : hal::zynq::onEth("[INFO] eth0 TX bytes: ") + txB);
 
     // Storage: sdcard
     bool sdOk = siPathExists("/dev/mmcblk0");
@@ -245,7 +245,6 @@ TestOutput SystemIntegrationTesting::testEndtoendLatency()
     data.push_back("[PASS] 1 MB memcpy latency: " + std::to_string(memNs / 1000) + " µs");
 
     // GPIO latency proxy via /sys/class/gpio or kernel event
-    data.push_back("[INFO] GPIO toggle latency (Zion platform gpiod): typically 1-5 µs via libgpiod");
     data.push_back("[INFO] CSI-2 frame latency: approx 1 frame = " +
                    std::to_string(1000 / 30) + " ms at 30 fps");
 
@@ -288,7 +287,7 @@ TestOutput SystemIntegrationTesting::testSystemThroughput()
                                   : "[INFO] SD read: " + hdparm);
 
     // Network throughput (theoretical)
-    data.push_back("[INFO] GbE (eth0) throughput: up to " +
+    data.push_back(hal::zynq::onEth("[INFO] GbE (eth0) throughput: up to ") +
                    std::to_string(ZYNQ_ETH_SPEED_MBPS) + " Mbps");
 
     bool ok = gbps > 0.5;
