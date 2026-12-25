@@ -54,3 +54,5 @@ add_zynq_check(software_interface software_interface_lib software_interface_lib 
     testCudaRuntime testTensorrtInference testVpi)
 add_zynq_check(system_integration system_integration_lib system_integration_lib system_integration_lib.h SystemIntegrationTesting
     testMultimodalAiWorkloads testSensorFusionPipeline)
+add_zynq_check(usb usb_lib usb_lib usb_lib.h UsbTesting
+    )

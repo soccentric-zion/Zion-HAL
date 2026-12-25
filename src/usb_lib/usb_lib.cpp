@@ -9,6 +9,7 @@
  * @copyright (C) SOCCENTRIC LLC */
 
 #include "usb_lib.h"
+#include "platform/zynq_board.h"
 #include "../platform_zynq.h"
 #include <algorithm>
 #include <cerrno>
@@ -138,19 +139,7 @@ TestOutput UsbTesting::testUsbHostMode()
     if (driverPresent)
         data.push_back("[PASS] xhci-hcd platform driver is bound: " + xhciDriverPath);
     else
-        data.push_back("[WARN] xhci-hcd driver not found at " + xhciDriverPath + " (may use xhci-hcd)");
-
-    // Also accept xhci-hcd or xhci-hcd
-    const std::string xhciRP1 = "/sys/bus/platform/drivers/xhci-hcd";
-    const std::string xhciHcd = "/sys/bus/platform/drivers/xhci-hcd";
-    if (!driverPresent && pathExists(xhciRP1)) {
-        driverPresent = true;
-        data.push_back("[PASS] xhci-hcd platform driver is bound: " + xhciRP1);
-    }
-    if (!driverPresent && pathExists(xhciHcd)) {
-        driverPresent = true;
-        data.push_back("[PASS] xhci-hcd driver bound: " + xhciHcd);
-    }
+        data.push_back("[WARN] xhci-hcd driver not found at " + xhciDriverPath + "");
 
     // Enumerate USB root hubs (usb1, usb2, …) – these represent host controllers
     std::vector<std::string> allDevs = getUsbDevices();
