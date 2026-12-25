@@ -19,18 +19,30 @@ message(STATUS "[zion-hal] HAL_PLATFORM = ${HAL_PLATFORM}")
 add_compile_definitions(HAL_PLATFORM_${HAL_PLATFORM_UPPER})
 
 set(CMAKE_CXX_STANDARD 17)
-set(CMAKE_CXX_STANDARD_REQUIRED ON) # Find threading library
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+# Find threading library
 find_package(Threads REQUIRED)
-include(GNUInstallDirs) # Enable testing
-enable_testing() # Compiler warnings
-set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wall -Wextra -Wpedantic -Werror") # Enable position independent code for shared libraries
+include(GNUInstallDirs)
+
+# Enable testing
+enable_testing()
+
+# Compiler warnings
+set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wall -Wextra -Wpedantic -Werror")
+
+# Enable position independent code for shared libraries
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
 set(MAINFOLDER ${PROJECT_BINARY_DIR})
 set(EXECUTABLE_OUTPUT_PATH "${MAINFOLDER}/bin")
-set(LIBRARY_OUTPUT_PATH "${MAINFOLDER}/lib") # Collect all source files for formatting and analysis
+set(LIBRARY_OUTPUT_PATH "${MAINFOLDER}/lib")
+
+# Collect all source files for formatting and analysis
 file(GLOB_RECURSE ALL_SOURCES CONFIGURE_DEPENDS "src/*.cpp" "src/*.h" "tests/*.cpp" "tests/*.h"
-) # Clang-format
+)
+
+# Clang-format
 find_program(CLANG_FORMAT clang-format)
 if(CLANG_FORMAT)
 # cmake-format: off
@@ -38,7 +50,9 @@ add_custom_target(format COMMAND ${CLANG_FORMAT} -i ${ALL_SOURCES} COMMENT "Form
 )
 # cmake-format: on
 
-endif() # Cppcheck
+endif()
+
+# Cppcheck
 find_program(CPPCHECK cppcheck)
 if(CPPCHECK)
 # cmake-format: off
@@ -46,7 +60,9 @@ add_custom_target(cppcheck COMMAND ${CPPCHECK} --enable=all --std=c++17 --langua
 )
 # cmake-format: on
 
-endif() # Doxygen
+endif()
+
+# Doxygen
 find_package(Doxygen)
 if(DOXYGEN_FOUND)
 
@@ -64,22 +80,34 @@ add_custom_target(doc_doxygen COMMAND ${DOXYGEN_EXECUTABLE} ${DOXYGEN_OUT} WORKI
 
 else()
 message("Doxygen need to be installed to generate the doxygen documentation")
-endif() # Add proto layer (Protobuf + gRPC generated sources and hal_protos library)
-add_subdirectory(protos) # Add src directory
-add_subdirectory(src) # Collect all source files from src for combined libraries
-file(GLOB_RECURSE SRC_SOURCES CONFIGURE_DEPENDS "src/*.cpp") # Compile each source once; both aggregate libraries share the objects
+endif()
+
+# Add proto layer (Protobuf + gRPC generated sources and hal_protos library)
+add_subdirectory(protos)
+
+# Add src directory
+add_subdirectory(src)
+
+# Collect all source files from src for combined libraries
+file(GLOB_RECURSE SRC_SOURCES CONFIGURE_DEPENDS "src/*.cpp")
+
+# Compile each source once; both aggregate libraries share the objects
 add_library(acu_full_test_obj OBJECT ${SRC_SOURCES})
 target_include_directories(acu_full_test_obj PUBLIC src)
 target_link_libraries(acu_full_test_obj Threads::Threads)
 # Create static library
 add_library(acu_full_test STATIC $<TARGET_OBJECTS:acu_full_test_obj>)
 target_include_directories(acu_full_test PUBLIC src)
-target_link_libraries(acu_full_test Threads::Threads) # Create shared library
+target_link_libraries(acu_full_test Threads::Threads)
+
+# Create shared library
 add_library(acu_full_test_shared SHARED $<TARGET_OBJECTS:acu_full_test_obj>)
 target_include_directories(acu_full_test_shared PUBLIC src)
 target_link_libraries(acu_full_test_shared Threads::Threads)
 set_target_properties(acu_full_test_shared PROPERTIES VERSION ${PROJECT_VERSION} SOVERSION ${PROJECT_VERSION_MAJOR}
-) # Install rules for aggregate libraries and headers
+)
+
+# Install rules for aggregate libraries and headers
 install(TARGETS acu_full_test ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
 )
 install(TARGETS acu_full_test_shared LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
@@ -89,10 +117,16 @@ install(DIRECTORY src/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/zion_hal FILES_MA
 # The module list read by Zion-Server and Zion-Client.
 install(FILES protos/registry/modules.yaml DESTINATION ${CMAKE_INSTALL_DATADIR}/zion
     COMPONENT module_registry
-) # Add tests directory
-add_subdirectory(tests) # ============================================================
+)
+
+# Add tests directory
+add_subdirectory(tests)
+
+# ============================================================
 # CPack — DEB / IPK / RPM packaging
-# ============================================================ # --- Common metadata ---
+# ============================================================
+
+# --- Common metadata ---
 set(CPACK_PACKAGE_NAME "zion-hal")
 set(CPACK_PACKAGE_VENDOR "Zion")
 set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "Hardware Abstraction Layer for Zynq UltraScale+ MPSoC")
@@ -101,7 +135,9 @@ set(CPACK_PACKAGE_VERSION_MAJOR "${PROJECT_VERSION_MAJOR}")
 set(CPACK_PACKAGE_VERSION_MINOR "${PROJECT_VERSION_MINOR}")
 set(CPACK_PACKAGE_VERSION_PATCH "${PROJECT_VERSION_PATCH}")
 set(CPACK_PACKAGE_CONTACT "maintainer@zion.example.com")
-set(CPACK_STRIP_FILES ON) # Map CMake/system processor to package-manager architecture names
+set(CPACK_STRIP_FILES ON)
+
+# Map CMake/system processor to package-manager architecture names
 if(CMAKE_SYSTEM_PROCESSOR MATCHES "aarch64|arm64|ARM64")
 
 set(HAL_DEB_ARCH "arm64")
@@ -116,7 +152,9 @@ else()
 set(HAL_DEB_ARCH "${CMAKE_SYSTEM_PROCESSOR}")
 
 set(HAL_RPM_ARCH "${CMAKE_SYSTEM_PROCESSOR}")
-endif() # ---------------------------------------------------------------
+endif()
+
+# ---------------------------------------------------------------
 # DEB
 # ---------------------------------------------------------------
 set(CPACK_DEBIAN_PACKAGE_MAINTAINER "Zion <maintainer@zion.example.com>")
@@ -128,12 +166,16 @@ set(CPACK_DEBIAN_PACKAGE_DESCRIPTION [[Zion HAL provides a C++17 hardware abstra
 Zynq UltraScale+ MPSoC (Zynq PS / PL fabric) exposing 35 hardware modules via a
 canonical API and a gRPC/Protobuf service interface.]])
 set(CPACK_DEBIAN_COMPRESSION_TYPE "gzip")
-set(CPACK_DEBIAN_FILE_NAME "DEB-DEFAULT") # ---------------------------------------------------------------
+set(CPACK_DEBIAN_FILE_NAME "DEB-DEFAULT")
+
+# ---------------------------------------------------------------
 # IPK (Yocto / OpenWrt — structurally identical to DEB)
 # Build with: cmake --build <dir> --target package_ipk
 # ---------------------------------------------------------------
 add_custom_target(package_ipk COMMAND "${CMAKE_CPACK_COMMAND}" -G DEB --config "${CMAKE_BINARY_DIR}/CPackConfig.cmake" COMMAND "${CMAKE_COMMAND}" "-DDIR=${CMAKE_BINARY_DIR}" -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/rename_deb_to_ipk.cmake" WORKING_DIRECTORY "${CMAKE_BINARY_DIR}" COMMENT "Generating IPK package (DEB repackaged as .ipk)" VERBATIM
-) # ---------------------------------------------------------------
+)
+
+# ---------------------------------------------------------------
 # RPM
 # ---------------------------------------------------------------
 set(CPACK_RPM_PACKAGE_LICENSE "Proprietary")
@@ -143,7 +185,9 @@ set(CPACK_RPM_PACKAGE_DESCRIPTION "${CPACK_PACKAGE_DESCRIPTION_SUMMARY}")
 set(CPACK_RPM_PACKAGE_REQUIRES "libstdc++ >= 10")
 set(CPACK_RPM_PACKAGE_AUTOREQPROV NO)
 set(CPACK_RPM_COMPRESSION_TYPE "gzip")
-set(CPACK_RPM_FILE_NAME "RPM-DEFAULT") # ---------------------------------------------------------------
+set(CPACK_RPM_FILE_NAME "RPM-DEFAULT")
+
+# ---------------------------------------------------------------
 # Generators
 # Run `cpack` to produce both DEB and RPM, or select one:
 # cpack -G DEB

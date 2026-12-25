@@ -17,12 +17,18 @@
 # Generated header include paths (propagated automatically):
 # #include "common.pb.h"
 # #include "hal_service.grpc.pb.h"
-# #include "modules/cpu.pb.h" cmake_minimum_required(VERSION 3.10) # ============================================================
+# #include "modules/cpu.pb.h"
+
+cmake_minimum_required(VERSION 3.10)
+
+# ============================================================
 # 1. Protobuf — REQUIRED
 # ============================================================
 find_package(Protobuf REQUIRED)
 message(STATUS "[hal_protos] protobuf ${Protobuf_VERSION} (${Protobuf_INCLUDE_DIRS})")
-message(STATUS "[hal_protos] protoc ${Protobuf_PROTOC_EXECUTABLE}") # ============================================================
+message(STATUS "[hal_protos] protoc ${Protobuf_PROTOC_EXECUTABLE}")
+
+# ============================================================
 # 2. gRPC — REQUIRED (CMake config preferred; pkg-config fallback)
 # ============================================================
 find_package(gRPC CONFIG QUIET)
@@ -49,18 +55,24 @@ message(FATAL_ERROR "[hal_protos] grpc_cpp_plugin not found.\n" "Rebuild the Doc
 
 endif()
 endif()
-message(STATUS "[hal_protos] grpc_cpp_plugin: ${GRPC_CPP_PLUGIN}") # ============================================================
+message(STATUS "[hal_protos] grpc_cpp_plugin: ${GRPC_CPP_PLUGIN}")
+
+# ============================================================
 # 3. Output directories for generated sources
 # ============================================================
 set(PROTO_BINARY_DIR "${CMAKE_CURRENT_BINARY_DIR}/generated")
 file(MAKE_DIRECTORY "${PROTO_BINARY_DIR}")
-file(MAKE_DIRECTORY "${PROTO_BINARY_DIR}/modules") # ============================================================
+file(MAKE_DIRECTORY "${PROTO_BINARY_DIR}/modules")
+
+# ============================================================
 # 4. Collect proto files
 # ============================================================
 set(COMMON_PROTO "${CMAKE_CURRENT_SOURCE_DIR}/common.proto")
 set(SERVICE_PROTO "${CMAKE_CURRENT_SOURCE_DIR}/hal_service.proto")
 file(GLOB MODULE_PROTOS "${CMAKE_CURRENT_SOURCE_DIR}/modules/*.proto")
-set(ALL_PROTOS ${COMMON_PROTO} ${SERVICE_PROTO} ${MODULE_PROTOS}) # ============================================================
+set(ALL_PROTOS ${COMMON_PROTO} ${SERVICE_PROTO} ${MODULE_PROTOS})
+
+# ============================================================
 # 5. Generate protobuf C++ sources for every proto file
 # ============================================================
 set(PROTO_SRCS "")
@@ -94,36 +106,50 @@ add_custom_command(OUTPUT "${PROTO_SRC}" "${PROTO_HDR}" COMMAND "${Protobuf_PROT
 list(APPEND PROTO_SRCS "${PROTO_SRC}")
 
 list(APPEND PROTO_HDRS "${PROTO_HDR}")
-endforeach() # ============================================================
+endforeach()
+
+# ============================================================
 # 6. Generate gRPC stubs for hal_service.proto
 # ============================================================
 set(GRPC_SRC "${PROTO_BINARY_DIR}/hal_service.grpc.pb.cc")
 set(GRPC_HDR "${PROTO_BINARY_DIR}/hal_service.grpc.pb.h")
 
 add_custom_command(OUTPUT "${GRPC_SRC}" "${GRPC_HDR}" COMMAND "${Protobuf_PROTOC_EXECUTABLE}" "--proto_path=${CMAKE_CURRENT_SOURCE_DIR}" "--proto_path=${Protobuf_INCLUDE_DIRS}" "--grpc_out=${PROTO_BINARY_DIR}" "--plugin=protoc-gen-grpc=${GRPC_CPP_PLUGIN}" "${SERVICE_PROTO}" DEPENDS "${SERVICE_PROTO}" "${COMMON_PROTO}" COMMENT "[protoc grpc] hal_service.proto" VERBATIM
-) # ============================================================
+)
+
+# ============================================================
 # 7. hal_protos — generated protobuf + gRPC sources
 # ============================================================
 add_library(hal_protos STATIC ${PROTO_SRCS} ${GRPC_SRC}
-) # Suppress warnings in protoc-generated code.
+)
+
+# Suppress warnings in protoc-generated code.
 target_compile_options(hal_protos PRIVATE $<$<CXX_COMPILER_ID:GNU>: -w> $<$<CXX_COMPILER_ID:Clang>: -w>
 )
 
-target_include_directories(hal_protos PUBLIC "${PROTO_BINARY_DIR}" # #include "common.pb.h", "modules/cpu.pb.h" "${Protobuf_INCLUDE_DIRS}" # google/protobuf/*.h
+target_include_directories(hal_protos PUBLIC
+    "${PROTO_BINARY_DIR}"          # #include "common.pb.h", "modules/cpu.pb.h"
+    "${Protobuf_INCLUDE_DIRS}"     # google/protobuf/*.h
 )
 
 target_link_libraries(hal_protos PUBLIC protobuf::libprotobuf ${HAL_GRPC_LIBRARIES}
-) # ============================================================
+)
+
+# ============================================================
 # 8. hal_protos_server — gRPC service implementation
 # ============================================================
 add_library(hal_protos_server STATIC server/hal_service_impl.cpp server/module_registry_all.cpp
 )
 
-target_include_directories(hal_protos_server PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}" # #include "server/hal_service_impl.h" "${CMAKE_SOURCE_DIR}/src" # #include "cpu_lib/cpu_lib.h"
+target_include_directories(hal_protos_server PUBLIC
+    "${CMAKE_CURRENT_SOURCE_DIR}"  # #include "server/hal_service_impl.h"
+    "${CMAKE_SOURCE_DIR}/src"      # #include "cpu_lib/cpu_lib.h"
 )
 
-target_link_libraries(hal_protos_server PUBLIC hal_protos acu_full_test # all 35 HAL module implementations
-) # ============================================================
+target_link_libraries(hal_protos_server PUBLIC hal_protos acu_full_test   # all 35 HAL module implementations
+)
+
+# ============================================================
 # 9. hal_protos_client — gRPC client wrapper
 # ============================================================
 add_library(hal_protos_client STATIC client/hal_client.cpp
@@ -133,7 +159,9 @@ target_include_directories(hal_protos_client PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}
 )
 
 target_link_libraries(hal_protos_client PUBLIC hal_protos
-) # ============================================================
+)
+
+# ============================================================
 # 10. hal_server — standalone server executable
 # ============================================================
 add_executable(hal_server server/hal_server_main.cpp
@@ -143,7 +171,9 @@ target_link_libraries(hal_server PRIVATE hal_protos_server
 )
 
 install(TARGETS hal_server RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
-) # ============================================================
+)
+
+# ============================================================
 # 11. Install rules for libraries and generated headers
 # ============================================================
 install(TARGETS hal_protos hal_protos_server hal_protos_client ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}

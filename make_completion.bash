@@ -2,7 +2,7 @@
 # Installed into ~/.bashrc by `make setup-completion`.
 
 _make_completion() {
-    local cur prev COMPREPLY=
+    local cur prev COMPREPLY=()
     cur="${COMP_WORDS[COMP_CWORD]}"
     prev="${COMP_WORDS[COMP_CWORD-1]}"
 
