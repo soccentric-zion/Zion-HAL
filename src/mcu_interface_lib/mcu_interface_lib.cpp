@@ -84,17 +84,17 @@ TestOutput McuInterfaceTesting::testMcuCommunicationInterface()
     // SPI
     bool spiOk = mcuPathExists("/dev/spidev0.0");
     data.push_back(spiOk ? "[PASS] SPI /dev/spidev0.0 present"
-                         : "[INFO] /dev/spidev0.0 not found (dtparam=spi=on)");
+                         : "[INFO] /dev/spidev0.0 not found (enable it in the device tree)");
 
     // UART
     bool uartOk = mcuPathExists("/dev/ttyAMA0");
     data.push_back(uartOk ? "[PASS] UART /dev/ttyAMA0 present"
-                          : "[INFO] /dev/ttyAMA0 not found (dtparam=uart0=on)");
+                          : "[INFO] /dev/ttyAMA0 not found (enable it in the device tree)");
 
     // I2C
     bool i2cOk = mcuPathExists("/dev/i2c-1");
     data.push_back(i2cOk ? "[PASS] I2C /dev/i2c-1 present"
-                         : "[INFO] /dev/i2c-1 not found (dtparam=i2c_arm=on)");
+                         : "[INFO] /dev/i2c-1 not found (enable it in the device tree)");
 
     // GPIO chip (needed for chip-select / IRQ)
     bool gpioOk = mcuPathExists(ZYNQ_GPIOCHIP_PATH);
@@ -214,7 +214,7 @@ TestOutput McuInterfaceTesting::testMcuSpiInterface()
 
     if (!mcuPathExists("/dev/spidev0.0"))
     {
-        data.push_back("[INFO] /dev/spidev0.0 not present (enable with dtparam=spi=on)");
+        data.push_back("[INFO] /dev/spidev0.0 not present (enable it in the device tree)");
         {
             TestOutput _out;
             _out.status = hal::Status::FAIL;
@@ -277,7 +277,7 @@ TestOutput McuInterfaceTesting::testMcuUartInterface()
 
     if (!mcuPathExists("/dev/ttyAMA0"))
     {
-        data.push_back("[INFO] /dev/ttyAMA0 not present (dtparam=uart0=on)");
+        data.push_back("[INFO] /dev/ttyAMA0 not present (enable it in the device tree)");
         {
             TestOutput _out;
             _out.status = hal::Status::FAIL;
