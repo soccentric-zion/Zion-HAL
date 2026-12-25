@@ -51,23 +51,6 @@ static bool pathExists(const std::string& p)
     return ::stat(p.c_str(), &st) == 0;
 }
 
-/** Read enable-count for a kernel debug clock entry.
- *  Path pattern: /sys/kernel/debug/clk/<clk_name>/clk_enable_count
- *  Returns -1 if the file does not exist. */
-static int readClkEnableCount(const std::string& clkName)
-{
-    const std::string path = std::string("/sys/kernel/debug/clk/") + clkName + "/clk_enable_count";
-    std::string val;
-    if (!readSysFile(path, val))
-        return -1;
-    try {
-        return std::stoi(val);
-    }
-    catch (...) {
-        return -1;
-    }
-}
-
 /** Read clock rate (Hz) from /sys/kernel/debug/clk/<clk>/clk_rate.
  *  Returns 0 on failure. */
 static unsigned long readClkRate(const std::string& clkName)
@@ -233,88 +216,7 @@ TestOutput ClockAndTimingTesting::testSystemClockAccuracy()
  */
 TestOutput ClockAndTimingTesting::testPcieReferenceClock()
 {
-    std::vector<std::string> data;
-
-    // Candidate clock names used by different kernel versions
-    const std::vector<std::string> candidates = {"pcie_ref", "pcie_ref_clk", "pcie0_ref", "pciex1_ref", "pciex4_ref"};
-
-    bool foundClk = false;
-    for (const auto& name : candidates) {
-        int cnt = readClkEnableCount(name);
-        if (cnt < 0)
-            continue; // sysfs entry doesn't exist for this name
-
-        unsigned long rateHz = readClkRate(name);
-        foundClk = true;
-        data.push_back("PCIe ref clock '" + name + "': enable_count=" + std::to_string(cnt) +
-                       ", rate=" + std::to_string(rateHz / 1'000'000UL) + " MHz");
-
-        if (cnt == 0) {
-            data.push_back("WARN: '" + name + "' enable_count is 0 (clock gated)");
-        }
-
-        // 100 MHz ± 1 MHz tolerance
-        const unsigned long minHz = 99'000'000UL, maxHz = 101'000'000UL;
-        if (rateHz > 0 && (rateHz < minHz || rateHz > maxHz)) {
-            data.push_back("FAIL: PCIe ref clock rate out of range [99, 101] MHz");
-            {
-                TestOutput _out;
-                _out.status = hal::Status::FAIL;
-                _out.severity = hal::Severity::ERROR;
-                for (size_t _i = 0; _i < data.size(); ++_i)
-                    _out.reason["detail_" + std::to_string(_i)] = data[_i];
-                return _out;
-            }
-        }
-        break; // use first match
-    }
-
-    if (!foundClk) {
-        // Fallback: verify PCIe bus is enumerated
-        data.push_back("INFO: /sys/kernel/debug/clk/ not accessible; "
-                       "falling back to PCI bus enumeration");
-        const std::string pciBusPath = "/sys/bus/pci/devices";
-        DIR* dir = ::opendir(pciBusPath.c_str());
-        if (!dir) {
-            data.push_back("FAIL: PCIe sysfs clock and bus unavailable");
-            {
-                TestOutput _out;
-                _out.status = hal::Status::FAIL;
-                _out.severity = hal::Severity::ERROR;
-                for (size_t _i = 0; _i < data.size(); ++_i)
-                    _out.reason["detail_" + std::to_string(_i)] = data[_i];
-                return _out;
-            }
-        }
-        int devCount = 0;
-        struct dirent* entry;
-        while ((entry = ::readdir(dir)) != nullptr) {
-            if (entry->d_name[0] != '.')
-                ++devCount;
-        }
-        ::closedir(dir);
-        data.push_back("PCIe devices enumerated: " + std::to_string(devCount));
-        if (devCount == 0) {
-            data.push_back("FAIL: No PCIe devices found; reference clock may be absent");
-            {
-                TestOutput _out;
-                _out.status = hal::Status::FAIL;
-                _out.severity = hal::Severity::ERROR;
-                for (size_t _i = 0; _i < data.size(); ++_i)
-                    _out.reason["detail_" + std::to_string(_i)] = data[_i];
-                return _out;
-            }
-        }
-    }
-
-    {
-        TestOutput _out;
-        _out.status = hal::Status::PASS;
-        _out.severity = hal::Severity::INFO;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("the PCIe reference clock cannot be measured from Linux");
 }
 
 /**
@@ -331,71 +233,17 @@ TestOutput ClockAndTimingTesting::testPcieReferenceClock()
 TestOutput ClockAndTimingTesting::testUsbReferenceClock()
 {
     std::vector<std::string> data;
+    data.push_back("=== USB reference clocks ===");
 
-    // Candidate clock names (vary by BSP version)
-    const std::vector<std::string> candidates = {"xusb_core_clk", "xusb_ss_clk", "xusb_fs_clk",
-                                                 "usb2_trk_clk",  "usb_ref",     "xusb_falcon_clk"};
-
-    bool anyFound = false;
-    for (const auto& name : candidates) {
-        unsigned long rateHz = readClkRate(name);
+    bool found = false;
+    for (const std::string name : {"usb0_bus_ref", "usb1_bus_ref", "usb3_dual_ref"}) {
+        const unsigned long rateHz = readClkRate(name);
         if (rateHz == 0)
             continue;
-
-        int cnt = readClkEnableCount(name);
-        anyFound = true;
-        data.push_back("USB clock '" + name + "': rate=" + std::to_string(rateHz / 1'000'000UL) +
-                       " MHz, enable_count=" + std::to_string(cnt));
+        found = true;
+        data.push_back(name + ": " + std::to_string(rateHz / 1'000'000UL) + " MHz");
     }
-
-    if (!anyFound) {
-        // Fallback: verify XUSB platform device exists
-        const std::vector<std::string> xhciPaths = {"/sys/bus/platform/devices/3610000.xhci", "/sys/bus/platform/devices/3530000.xhci",
-                                                    "/sys/bus/usb/drivers/xhci_hcd"};
-        for (const auto& p : xhciPaths) {
-            if (pathExists(p)) {
-                data.push_back("XUSB controller present: " + p);
-                anyFound = true;
-                break;
-            }
-        }
-    }
-
-    // Check that /sys/bus/usb/devices has at least the root hub
-    const std::string usbBus = "/sys/bus/usb/devices";
-    DIR* dir = ::opendir(usbBus.c_str());
-    if (dir) {
-        int cnt = 0;
-        struct dirent* e;
-        while ((e = ::readdir(dir)) != nullptr)
-            if (e->d_name[0] != '.')
-                ++cnt;
-        ::closedir(dir);
-        data.push_back("USB devices in sysfs: " + std::to_string(cnt));
-        if (cnt > 0)
-            anyFound = true;
-    }
-
-    if (!anyFound) {
-        data.push_back("FAIL: No USB clock or device evidence found");
-        {
-            TestOutput _out;
-            _out.status = hal::Status::FAIL;
-            _out.severity = hal::Severity::ERROR;
-            for (size_t _i = 0; _i < data.size(); ++_i)
-                _out.reason["detail_" + std::to_string(_i)] = data[_i];
-            return _out;
-        }
-    }
-
-    {
-        TestOutput _out;
-        _out.status = hal::Status::PASS;
-        _out.severity = hal::Severity::INFO;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::measured(found, "no USB clock is readable in debugfs", data);
 }
 
 /**
@@ -412,73 +260,17 @@ TestOutput ClockAndTimingTesting::testUsbReferenceClock()
 TestOutput ClockAndTimingTesting::testEthernetReferenceClock()
 {
     std::vector<std::string> data;
-    bool passed = true;
+    data.push_back("=== Ethernet reference clocks ===");
 
-    // 1. Kernel debug clock entries
-    const std::vector<std::string> clkCandidates = {"eqos_axi_clk", "eqos_ptp_ref_clk", "mgbe_mac_clk",
-                                                    "mgbe_pcs_clk", "eqos_rx",          "eqos_tx"};
-
-    bool anyClk = false;
-    for (const auto& name : clkCandidates) {
-        unsigned long rateHz = readClkRate(name);
+    bool found = false;
+    for (const std::string name : {"gem0_ref", "gem1_ref", "gem2_ref", "gem3_ref"}) {
+        const unsigned long rateHz = readClkRate(name);
         if (rateHz == 0)
             continue;
-        anyClk = true;
-        data.push_back("ETH clock '" + name + "': " + std::to_string(rateHz / 1'000'000UL) + " MHz");
+        found = true;
+        data.push_back(name + ": " + std::to_string(rateHz / 1'000'000UL) + " MHz");
     }
-    if (!anyClk)
-        data.push_back("INFO: Ethernet debugfs clocks not accessible");
-
-    // 2. Network interfaces in sysfs
-    const std::string netPath = "/sys/class/net";
-    DIR* dir = ::opendir(netPath.c_str());
-    if (!dir) {
-        data.push_back("FAIL: /sys/class/net not accessible");
-        {
-            TestOutput _out;
-            _out.status = hal::Status::FAIL;
-            _out.severity = hal::Severity::ERROR;
-            for (size_t _i = 0; _i < data.size(); ++_i)
-                _out.reason["detail_" + std::to_string(_i)] = data[_i];
-            return _out;
-        }
-    }
-
-    std::vector<std::string> ifaces;
-    struct dirent* e;
-    while ((e = ::readdir(dir)) != nullptr) {
-        std::string n = e->d_name;
-        if (n == "." || n == "lo" || n == "..")
-            continue;
-        ifaces.push_back(n);
-    }
-    ::closedir(dir);
-
-    if (ifaces.empty()) {
-        data.push_back("FAIL: No network interfaces found in /sys/class/net");
-        passed = false;
-    } else {
-        for (const auto& iface : ifaces)
-            data.push_back("Network interface: " + iface);
-    }
-
-    // 3. PTP hardware clock
-    for (int i = 0; i < 4; ++i) {
-        std::string ptpPath = "/dev/ptp" + std::to_string(i);
-        if (pathExists(ptpPath)) {
-            data.push_back("PTP hardware clock found: " + ptpPath);
-            break;
-        }
-    }
-
-    {
-        TestOutput _out;
-        _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::measured(found, "no GEM clock is readable in debugfs", data);
 }
 
 /**
@@ -503,53 +295,17 @@ TestOutput ClockAndTimingTesting::testCameraClockOutput()
 TestOutput ClockAndTimingTesting::testAudioClock()
 {
     std::vector<std::string> data;
+    data.push_back("=== Audio clocks ===");
 
-    const std::vector<std::string> clkCandidates = {"pll_a",    "pll_a_out0", "ape_clk",  "i2s1_clk", "i2s2_clk",    "i2s3_clk",
-                                                    "i2s4_clk", "i2s5_clk",   "i2s6_clk", "dspk",     "ape_apb_clk", "adsp_bus_clk"};
-
-    bool anyClk = false;
-    for (const auto& name : clkCandidates) {
-        unsigned long rateHz = readClkRate(name);
+    bool found = false;
+    for (const std::string name : {"dp_audio_ref"}) {
+        const unsigned long rateHz = readClkRate(name);
         if (rateHz == 0)
             continue;
-        anyClk = true;
-        data.push_back("Audio clock '" + name + "': " + std::to_string(rateHz / 1'000'000UL) + " MHz (" + std::to_string(rateHz) + " Hz)");
+        found = true;
+        data.push_back(name + ": " + std::to_string(rateHz / 1'000'000UL) + " MHz");
     }
-    if (!anyClk)
-        data.push_back("INFO: Audio debugfs clocks not accessible");
-
-    // Check ALSA PCM devices
-    bool anyAudio = false;
-    for (int card = 0; card < 4; ++card) {
-        std::string cardPath = "/dev/snd/pcmC" + std::to_string(card) + "D0p";
-        if (pathExists(cardPath)) {
-            data.push_back("ALSA PCM device: " + cardPath);
-            anyAudio = true;
-        }
-    }
-
-    // Check APE platform device
-    const std::vector<std::string> apePaths = {"/sys/bus/platform/devices/2900000.ape", "/sys/bus/platform/devices/2a00000.adsp",
-                                               "/sys/class/sound"};
-    for (const auto& p : apePaths) {
-        if (pathExists(p)) {
-            data.push_back("Audio platform device/class: " + p);
-            anyAudio = true;
-        }
-    }
-
-    if (!anyClk && !anyAudio)
-        data.push_back("WARN: No audio clock or device evidence found");
-
-    // Pass as long as no hard error — audio peripherals may not be populated
-    {
-        TestOutput _out;
-        _out.status = hal::Status::PASS;
-        _out.severity = hal::Severity::INFO;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::measured(found, "no audio clock is readable in debugfs", data);
 }
 
 /**
@@ -567,67 +323,17 @@ TestOutput ClockAndTimingTesting::testAudioClock()
 TestOutput ClockAndTimingTesting::testPllLockStatus()
 {
     std::vector<std::string> data;
+    data.push_back("=== PS PLL rates ===");
 
-    // Ordered list: first entry (PLLSYS) is mandatory
-    struct PllEntry
-    {
-        std::string name;
-        bool required;
-    };
-    const std::vector<PllEntry> plls = {
-        {"pllp", true},  {"pllp_out0", false}, {"pllc", false},    {"pllc4", false},    {"plla", false},      {"plla_out0", false},
-        {"pllu", false}, {"plle", false},      {"pllrefe", false}, {"pllcsi", false}, {"pllc_out1", false},
-    };
-
-    bool pllpFound = false;
-    bool allRequiredOk = true;
-
-    for (const auto& pll : plls) {
-        unsigned long rateHz = readClkRate(pll.name);
-        int enableCnt = readClkEnableCount(pll.name);
-
-        if (rateHz == 0 && enableCnt < 0)
-            continue; // not present on this build
-
-        std::string line =
-            "PLL '" + pll.name + "': rate=" + std::to_string(rateHz / 1'000'000UL) + " MHz" + ", enable_count=" + std::to_string(enableCnt);
-        if (pll.required)
-            line += " [REQUIRED]";
-        data.push_back(line);
-
-        if (pll.name == "pllp" || pll.name == "pllp_out0") {
-            if (rateHz > 0)
-                pllpFound = true;
-        }
-
-        if (pll.required && rateHz == 0) {
-            data.push_back("FAIL: Required PLL '" + pll.name + "' has rate 0");
-            allRequiredOk = false;
-        }
+    bool found = false;
+    for (const std::string name : {"iopll", "rpll", "apll", "dpll", "vpll"}) {
+        const unsigned long rateHz = readClkRate(name);
+        if (rateHz == 0)
+            continue;
+        found = true;
+        data.push_back(name + ": " + std::to_string(rateHz / 1'000'000UL) + " MHz");
     }
-
-    if (!pllpFound) {
-        // Fallback – verify PLLSYS via system uptime (PLLSYS must be running for the board to boot)
-        data.push_back("INFO: PLLSYS not visible in debugfs; "
-                       "verifying system is running (implicit PLLSYS lock)");
-        std::string uptime;
-        if (readSysFile("/proc/uptime", uptime)) {
-            data.push_back("System uptime: " + uptime + " s (PLLSYS implicitly locked)");
-            pllpFound = true;
-        } else {
-            data.push_back("FAIL: Cannot confirm PLLSYS lock");
-            allRequiredOk = false;
-        }
-    }
-
-    {
-        TestOutput _out;
-        _out.status = allRequiredOk ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = allRequiredOk ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::measured(found, "no PLL is readable in debugfs", data);
 }
 
 /**
@@ -764,15 +470,8 @@ TestOutput ClockAndTimingTesting::testRtcAccuracy()
             }
         }
         data.push_back("RTC (sysfs) date: " + rtcDate + "  time: " + rtcTime);
-        {
-            TestOutput _out;
-            _out.metrics = metrics;
-            _out.status = hal::Status::PASS;
-            _out.severity = hal::Severity::INFO;
-            for (size_t _i = 0; _i < data.size(); ++_i)
-                _out.reason["detail_" + std::to_string(_i)] = data[_i];
-            return _out;
-        }
+        return hal::zynq::measured(false, "the RTC cannot be compared without /dev/rtc0",
+                                     data, metrics);
     }
 
     struct rtc_time rtcTm
@@ -988,14 +687,8 @@ TestOutput ClockAndTimingTesting::testRtcAlarmFunctionality()
         // If we can't open the device, skip but do not hard-fail so that the
         // test suite can run without root on a development host as well.
         data.push_back("SKIP: RTC alarm test requires read-write access to /dev/rtc0");
-        {
-            TestOutput _out;
-            _out.status = hal::Status::PASS;
-            _out.severity = hal::Severity::INFO;
-            for (size_t _i = 0; _i < data.size(); ++_i)
-                _out.reason["detail_" + std::to_string(_i)] = data[_i];
-            return _out;
-        }
+        return hal::zynq::measured(false, "the alarm needs read-write access to /dev/rtc0",
+                                     data);
     }
 
     // Read current RTC time
