@@ -47,6 +47,12 @@ TestOutput cbOut(bool ok, const std::vector<std::string>& data)
     return o;
 }
 
+TestOutput withMetrics(TestOutput out, const hal::Metrics& metrics)
+{
+    out.metrics = metrics;
+    return out;
+}
+
 TestOutput cbSkip(const std::vector<std::string>& data)
 {
     TestOutput o;
@@ -85,9 +91,12 @@ CanBusTesting::~CanBusTesting() = default;
 // ---------------------------------------------------------------------------
 TestOutput CanBusTesting::testCanInterfacePresence()
 {
+    hal::Metrics metrics;
     std::vector<std::string> data;
     const auto ifaces = enumerateCanInterfaces();
     data.push_back("SocketCAN interfaces found: " + std::to_string(ifaces.size()));
+
+    hal::report(metrics, "interface_count", static_cast<double>(ifaces.size()));
 
     int psCanNodes = 0;
     for (const auto& d : listDirectory("/sys/bus/platform/devices")) {
@@ -100,18 +109,18 @@ TestOutput CanBusTesting::testCanInterfacePresence()
     if (ifaces.empty() && psCanNodes == 0) {
         data.push_back("INFO: neither SocketCAN interfaces nor CAN DT nodes found.");
         data.push_back("INFO: on KV260/ZynqMP enable CONFIG_CAN + CONFIG_CAN_XILINX_ZYNQMP and add CAN DT nodes.");
-        return cbSkip(data);
+        return withMetrics(cbSkip(data), metrics);
     }
 
     for (const auto& n : ifaces) data.push_back("  interface: " + n);
     if (ifaces.empty()) {
         data.push_back("INFO: CAN controllers exist in hardware (" + std::to_string(psCanNodes) +
                        ") but no SocketCAN interface is registered (driver not loaded / not configured).");
-        return cbSkip(data);
+        return withMetrics(cbSkip(data), metrics);
     }
 
     data.push_back("PASS: SocketCAN interface(s) present.");
-    return cbOut(true, data);
+    return withMetrics(cbOut(true, data), metrics);
 }
 
 // ---------------------------------------------------------------------------
@@ -192,6 +201,7 @@ TestOutput CanBusTesting::testCanSocketOpen()
 // ---------------------------------------------------------------------------
 TestOutput CanBusTesting::testCanErrorCounters()
 {
+    hal::Metrics metrics;
     std::vector<std::string> data;
     const auto ifaces = enumerateCanInterfaces();
     if (ifaces.empty()) {
@@ -205,6 +215,8 @@ TestOutput CanBusTesting::testCanErrorCounters()
         long rxErrors = -1, txErrors = -1;
         try { rxErrors = std::stol(cbReadLine(base + "rx_errors")); } catch (...) {}
         try { txErrors = std::stol(cbReadLine(base + "tx_errors")); } catch (...) {}
+        hal::reportPeak(metrics, "rx_errors", static_cast<double>(rxErrors));
+        hal::reportPeak(metrics, "tx_errors", static_cast<double>(txErrors));
         data.push_back("  " + n + ": rx_errors=" + std::to_string(rxErrors) +
                        " tx_errors=" + std::to_string(txErrors));
         if (rxErrors != 0 || txErrors != 0) {
@@ -214,7 +226,7 @@ TestOutput CanBusTesting::testCanErrorCounters()
         }
     }
     data.push_back(ok ? "PASS: CAN controller reports no errors." : "FAIL: CAN error counters are non-zero.");
-    return cbOut(ok, data);
+    return withMetrics(cbOut(ok, data), metrics);
 }
 
 // ---------------------------------------------------------------------------

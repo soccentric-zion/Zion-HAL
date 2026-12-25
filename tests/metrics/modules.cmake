@@ -26,3 +26,5 @@ add_metrics_check(communication_interface communication_interface_lib communicat
     testAllI2cBuses:i2c_bus_count)
 add_metrics_check(usb usb_lib usb_lib usb_lib.h UsbTesting
     testMultipleUsbDeviceEnumeration:device_count testUsbHubs:hub_count,port_count)
+add_metrics_check(can_bus can_bus_lib can_bus_lib can_bus_lib.h CanBusTesting
+    testCanInterfacePresence:interface_count)
