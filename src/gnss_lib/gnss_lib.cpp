@@ -286,6 +286,7 @@ TestOutput GnssTesting::testTimetofirstfix()
  */
 TestOutput GnssTesting::testGnssAntennaConnection()
 {
+    hal::Metrics metrics;
     std::vector<std::string> data;
     data.push_back("=== GNSS Antenna Connection (Zion platform) ===");
 
@@ -302,6 +303,7 @@ TestOutput GnssTesting::testGnssAntennaConnection()
             if (idx == 3 && !token.empty())
             {
                 int svCount = std::stoi(token);
+                hal::report(metrics, "satellite_count", static_cast<double>(svCount));
                 data.push_back("[INFO] Satellites in view: " + std::to_string(svCount));
                 data.push_back(svCount >= 4 ? "[PASS] Antenna receiving signal from " +
                                                   std::to_string(svCount) + " satellites"
@@ -322,6 +324,7 @@ TestOutput GnssTesting::testGnssAntennaConnection()
 
     {
         TestOutput _out;
+        _out.metrics = metrics;
         _out.status = hal::Status::PASS;
         _out.severity = hal::Severity::INFO;
         for (size_t _i = 0; _i < data.size(); ++_i)
