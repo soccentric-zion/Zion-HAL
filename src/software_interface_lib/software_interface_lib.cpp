@@ -137,54 +137,31 @@ TestOutput SoftwareInterfaceTesting::testLinuxKernelBoot()
 TestOutput SoftwareInterfaceTesting::testDeviceDriverLoading()
 {
     std::vector<std::string> data;
-    data.push_back("=== Zion platform Device Driver Loading ===");
+    data.push_back("=== Device Driver Loading ===");
 
-    static const std::vector<std::pair<std::string, std::string>> drivers = {
-        {"mali",          "Mali-400 GPU"},
-        {"macb",          "Cadence GEM Ethernet"},
-        {"xhci_hcd",      "USB3 xHCI host"},
-        {"cadence_wdt",   "PS watchdog"},
-        {"cfg80211",      "WiFi (optional)"},
+    struct Driver {
+        const char* name;   ///< platform driver, which built-in drivers have too
+        const char* module; ///< module name when it is loaded as one
+        const char* what;
+        bool required;
+    };
+    static const Driver drivers[] = {
+        {"macb", "macb", "Cadence GEM Ethernet", true},
+        {"xhci-hcd", "xhci_plat_hcd", "USB3 xHCI host", true},
+        {"cdns-wdt", "cadence_wdt", "PS watchdog", true},
+        {"mali", "mali", "Mali-400 GPU", false},
     };
 
-    bool anyLoaded = false;
-    for (const auto& [mod, desc] : drivers)
-    {
-        // Check /sys/module/<name> (fast, no subprocess)
-        std::string modPath = "/sys/module/" + mod;
-        if (swPathExists(modPath))
-        {
-            data.push_back("[PASS] " + mod + " (" + desc + ") — loaded");
-            anyLoaded = true;
-        }
-        else
-        {
-            // Might be built-in; check /proc/modules text
-            std::string grepOut = swRunCmd("grep -c '^" + mod + " ' /proc/modules 2>/dev/null");
-            if (grepOut == "1")
-            {
-                data.push_back("[PASS] " + mod + " (" + desc + ") — loaded (built-in)");
-                anyLoaded = true;
-            }
-            else
-            {
-                data.push_back("[INFO] " + mod + " (" + desc + ") — not found (optional)");
-            }
-        }
+    bool complete = true;
+    for (const auto& driver : drivers) {
+        const bool there =
+            hal::zynq::isDirectory(hal::zynq::sysRoot() + "/bus/platform/drivers/" + driver.name) ||
+            hal::zynq::isDirectory(hal::zynq::sysRoot() + "/module/" + driver.module);
+        data.push_back(std::string(there ? "[PASS] " : driver.required ? "[FAIL] " : "[INFO] ") +
+                       driver.name + " (" + driver.what + (there ? ") is loaded" : ") is missing"));
+        complete = complete && (there || !driver.required);
     }
-
-    // Count total loaded modules
-    std::string totalMods = swRunCmd("wc -l < /proc/modules 2>/dev/null");
-    data.push_back("[INFO] Total loaded modules: " + totalMods);
-
-    {
-        TestOutput _out;
-        _out.status = anyLoaded ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = anyLoaded ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::verdict(complete, data);
 }
 
 /**

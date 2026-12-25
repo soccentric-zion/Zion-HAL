@@ -18,3 +18,8 @@ function(add_zynq_check module library dir header class)
 endfunction()
 
 include(modules.cmake)
+
+add_executable(test_zynq_required_parts required_parts.cpp)
+target_link_libraries(test_zynq_required_parts PRIVATE software_interface_lib functional_safety_lib)
+target_include_directories(test_zynq_required_parts PRIVATE ${CMAKE_SOURCE_DIR}/src)
+add_test(NAME test_zynq_required_parts COMMAND test_zynq_required_parts)

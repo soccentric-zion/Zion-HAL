@@ -13,6 +13,7 @@
 #include "platform/zynq_board.h"
 #include "../platform_zynq.h"
 
+#include <cmath>
 #include <array>
 #include <cstdio>
 #include <cstdlib>
@@ -122,41 +123,25 @@ TestOutput FunctionalSafetyTesting::testSafetyMonitoring()
 TestOutput FunctionalSafetyTesting::testDiagnosticCoverage()
 {
     std::vector<std::string> data;
-    data.push_back("=== Diagnostic Coverage (Zion platform) ===");
+    data.push_back("=== Diagnostic Coverage ===");
 
-    // List what is testable
-    static const std::vector<std::pair<std::string, std::string>> checks = {
-        {"/dev/watchdog0",                     "PL fabric hardware watchdog"},
-        {"/sys/class/thermal/thermal_zone0",   "Zynq PS thermal zone"},
-        {"/sys/class/thermal/thermal_zone1",   "PL fabric thermal zone"},
-        {"/sys/devices/system/cpu/cpu0/cpufreq","CPUfreq + throttle detection"},
-        {"/sys/class/hwmon",                   "hwmon (PMIC/temp sensors)"},
-        {"/sys/block/mmcblk0",                 "eMMC/SD storage"},
-        {ZYNQ_GPIOCHIP_PATH,                   "GPIO controller"},
+    const std::string sys = hal::zynq::sysRoot();
+    bool gpio = false;
+    for (const auto& name : hal::zynq::listDir(sys + "/bus/gpio/devices"))
+        gpio = gpio || name.rfind("gpiochip", 0) == 0;
+
+    const std::pair<const char*, bool> required[] = {
+        {"watchdog", hal::zynq::isDirectory(sys + "/class/watchdog/watchdog0")},
+        {"die temperature sensor", std::isfinite(hal::zynq::dieTemperatureC(sys))},
+        {"GPIO controller", gpio},
     };
 
-    int present = 0;
-    for (const auto& [path, desc] : checks)
-    {
-        bool ok = fsPathExists(path);
-        data.push_back((ok ? "[PASS] " : "[INFO] ") + desc + (ok ? " — present" : " — absent"));
-        if (ok) present++;
+    bool complete = true;
+    for (const auto& [what, there] : required) {
+        data.push_back(std::string(there ? "[PASS] " : "[FAIL] ") + what + (there ? " present" : " missing"));
+        complete = complete && there;
     }
-
-    double coverage = 100.0 * present / static_cast<int>(checks.size());
-    data.push_back("[INFO] Subsystem diagnostic coverage: " +
-                   std::to_string(static_cast<int>(coverage)) + "% (" +
-                   std::to_string(present) + "/" + std::to_string(checks.size()) + ")");
-
-    {
-        TestOutput _out;
-        const bool _ok = present >= static_cast<int>(checks.size()) / 2;
-        _out.status = _ok ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = _ok ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::verdict(complete, data);
 }
 
 /**
