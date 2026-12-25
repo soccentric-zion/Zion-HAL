@@ -4,12 +4,13 @@
  *        Exercises concurrent subsystem load, resource contention,
  *        end-to-end latency (POSIX clocks), system throughput (memcpy
  *        bandwidth + storage), and Zion platform-specific AI/sensor-fusion pipelines
- *        using libcamera, GStreamer, TFLite, and OpenCV.
+ *        using GStreamer, TFLite and OpenCV.
  * @author sandesh ghimire
  * @copyright (C) Lucid Motors
  */
 
 #include "system_integration_lib.h"
+#include "platform/zynq_board.h"
 #include "../platform_zynq.h"
 
 #include <array>
@@ -85,11 +86,11 @@ TestOutput SystemIntegrationTesting::testConcurrentOperationOfAllSubsystems()
     (void)stressOk;
     data.push_back("[INFO] stress-ng 4-core load started (3 s)");
 
-    // GPU: check v3d is active
-    std::string v3dStat = siRunCmd(
+    // GPU: any DRM clients
+    std::string drmClients = siRunCmd(
         "cat /sys/kernel/debug/dri/0/clients 2>/dev/null | head -2");
-    data.push_back(v3dStat.empty() ? "[INFO] No DRM clients (GPU idle)"
-                                   : "[INFO] DRM clients:\n" + v3dStat);
+    data.push_back(drmClients.empty() ? "[INFO] No DRM clients (GPU idle)"
+                                   : "[INFO] DRM clients:\n" + drmClients);
 
     // Memory: sysinfo
     struct sysinfo si {};
@@ -128,7 +129,7 @@ TestOutput SystemIntegrationTesting::testConcurrentOperationOfAllSubsystems()
 TestOutput SystemIntegrationTesting::testResourceContentionHandling()
 {
     std::vector<std::string> data;
-    data.push_back("=== Resource Contention (Zion platform LPDDR4X-4267) ===");
+    data.push_back("=== Resource Contention (shared DDR4) ===");
 
     // Memory pressure
     std::string vmPressure = siReadFile("/proc/pressure/memory");
@@ -268,7 +269,7 @@ TestOutput SystemIntegrationTesting::testSystemThroughput()
     double ms = (t1.tv_sec - t0.tv_sec) * 1000.0 + (t1.tv_nsec - t0.tv_nsec) / 1e6;
     double gbps = (MB128 / 1e9) / (ms / 1000.0);
     data.push_back("[PASS] memcpy bandwidth: " + std::to_string(static_cast<int>(gbps * 1000)) +
-                   " MB/s  (LPDDR4X-4267 max ~34 GB/s)");
+                   " MB/s  (memory limit depends on the board)");
 
     // Storage throughput
     std::string hdparm = siRunCmd("hdparm -t /dev/mmcblk0 2>/dev/null | grep 'MB/sec'");
@@ -291,53 +292,21 @@ TestOutput SystemIntegrationTesting::testSystemThroughput()
 }
 
 /**
- * @brief Test multimodal AI workload on Zion platform (TFLite + libcamera + ALSA).
- * @details Zion platform has no dedicated AI accelerator.  TFLite with XNNPACK uses
- *          NEON SIMD on the Cortex-A76.  Hailo-8 HAT adds 26 TOPS.
+ * @brief Multimodal AI needs a DPU in the PL, a camera and a model.
  */
 TestOutput SystemIntegrationTesting::testMultimodalAiWorkloads()
 {
-    std::vector<std::string> data;
-    data.push_back("=== Multimodal AI (Zion platform TFLite / Hailo-8 HAT) ===");
-
-    // TFLite
-    std::string tflite = siRunCmd("python3 -c 'import tflite_runtime; print(tflite_runtime.__version__)' 2>/dev/null");
-    data.push_back(tflite.empty() ? "[INFO] TFLite runtime not installed (pip install tflite-runtime)"
-                                  : "[PASS] TFLite runtime: " + tflite);
-
-    // Hailo-8 HAT
-    bool hailoPresent = siPathExists("/dev/hailo0");
-    data.push_back(hailoPresent ? "[PASS] Hailo-8 accelerator /dev/hailo0 present (26 TOPS)"
-                                : "[INFO] No Hailo-8 HAT (run on Cortex-A76 NEON)");
-
-    // OpenCV
-    std::string ocv = siRunCmd("python3 -c 'import cv2; print(cv2.__version__)' 2>/dev/null");
-    data.push_back(ocv.empty() ? "[INFO] OpenCV (cv2) not installed"
-                               : "[PASS] OpenCV: " + ocv);
-
-    // libcamera
-    std::string lc = siRunCmd("libcamera-hello --list-cameras 2>/dev/null | head -3");
-    data.push_back(lc.empty() ? "[INFO] libcamera not available"
-                              : "[PASS] libcamera output:\n" + lc);
-
-    {
-        TestOutput _out;
-        _out.status = hal::Status::PASS;
-        _out.severity = hal::Severity::INFO;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("needs a DPU in the PL, a camera and a model on the board");
 }
 
 /**
- * @brief Autonomous driving stack check (Zion platform proxy: ROS2, libcamera, TFLite pipeline).
+ * @brief Autonomous driving stack check (Zion platform proxy: ROS2, V4L2, TFLite pipeline).
  */
 TestOutput SystemIntegrationTesting::testAutonomousDrivingStack()
 {
     std::vector<std::string> data;
     data.push_back("=== Autonomous Driving Stack (Zion platform proxy) ===");
-    data.push_back("[INFO] Zion platform supports autonomous stack via ROS2 Humble / Pi OS Bookworm");
+    data.push_back("[INFO] Zion platform supports autonomous stack via ROS2 Humble / the Yocto image");
 
     // ROS2
     std::string ros = siRunCmd("ros2 --version 2>/dev/null");
@@ -368,39 +337,7 @@ TestOutput SystemIntegrationTesting::testAutonomousDrivingStack()
  */
 TestOutput SystemIntegrationTesting::testSensorFusionPipeline()
 {
-    std::vector<std::string> data;
-    data.push_back("=== Sensor Fusion Pipeline (Zion platform CSI-2 + IIO + GPSD) ===");
-
-    // Camera
-    bool camOk = !siRunCmd("ls /dev/video0 2>/dev/null").empty();
-    data.push_back(camOk ? "[PASS] Camera /dev/video0 available" : "[INFO] No camera at /dev/video0");
-
-    // IMU (IIO)
-    bool imuOk = !siRunCmd("ls /sys/bus/iio/devices/ 2>/dev/null").empty();
-    data.push_back(imuOk ? "[PASS] IIO devices present (IMU)"
-                         : "[INFO] No IIO devices (IMU not connected)");
-
-    // GPSD
-    std::string gpsd = siRunCmd("systemctl is-active gpsd 2>/dev/null");
-    data.push_back(gpsd == "active" ? "[PASS] gpsd service active"
-                                    : "[INFO] gpsd: " + (gpsd.empty() ? "inactive" : gpsd));
-
-    // Robot Localizer (SLAM) — check for localization packages
-    std::string slam = siRunCmd("which slam_toolbox 2>/dev/null");
-    data.push_back(slam.empty() ? "[INFO] slam_toolbox not installed (pip/apt for ROS2 slam-toolbox)"
-                                : "[PASS] slam_toolbox found: " + slam);
-
-    data.push_back("[INFO] Fusion pipeline: libcamera → OpenCV → TFLite + IMU IIO → EKF → /odom");
-
-    bool ok = camOk || imuOk;
-    {
-        TestOutput _out;
-        _out.status = ok ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = ok ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("needs a camera and an IMU on the board");
 }
 
 /**
