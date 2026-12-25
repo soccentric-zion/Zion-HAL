@@ -65,6 +65,7 @@ PowerManagementTesting::~PowerManagementTesting()
 // ---------------------------------------------------------------------------
 TestOutput PowerManagementTesting::testMaximumPerformanceMode()
 {
+    hal::Metrics metrics;
     std::vector<std::string> data;
     bool passed = true;
 
@@ -84,6 +85,7 @@ TestOutput PowerManagementTesting::testMaximumPerformanceMode()
     const long long maxF = pwrReadInt("/sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_max_freq");
     if (maxF <= 0)
         return hal::zynq::skipped("the kernel exposes no cpufreq information for the CPUs");
+    hal::report(metrics, "max_frequency_mhz", static_cast<double>(maxF / 1000));
     data.push_back("cpuinfo_max_freq: " + std::to_string(maxF / 1000) + " MHz");
 
     // Check GPU governor
@@ -93,6 +95,7 @@ TestOutput PowerManagementTesting::testMaximumPerformanceMode()
     data.push_back("PASS: Performance mode check complete.");
     {
         TestOutput _out;
+        _out.metrics = metrics;
         _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
         _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
         for (size_t _i = 0; _i < data.size(); ++_i)
@@ -146,7 +149,8 @@ TestOutput PowerManagementTesting::testIdlePowerConsumption()
     const double watts = hal::zynq::somPowerW();
     if (std::isnan(watts))
         return hal::zynq::skipped("no INA260 power sensor found; measure the supply on the board");
-    return hal::zynq::verdict(watts > 0.0, {"Kria SOM power (INA260): " + std::to_string(watts) + " W"});
+    return hal::zynq::verdict(watts > 0.0, {"Kria SOM power (INA260): " + std::to_string(watts) + " W"},
+        {{"power_w", watts}});
 }
 
 // ---------------------------------------------------------------------------
@@ -308,12 +312,18 @@ TestOutput PowerManagementTesting::test12vAsilQsRRail()
 TestOutput PowerManagementTesting::testAllInternalVoltageRails()
 {
     std::vector<std::string> data;
-    for (const auto& reading : hal::zynq::readSysmon().voltages)
+    hal::Metrics metrics;
+    for (const auto& reading : hal::zynq::readSysmon().voltages) {
         data.push_back("AMS " + reading.name + ": " + std::to_string(reading.value) + " V");
+        // A rail label may hold spaces or symbols that a condition cannot name.
+        std::string key = "voltage_" + reading.name + "_v";
+        std::replace_if(key.begin(), key.end(), [](unsigned char c) { return !std::isalnum(c); }, '_');
+        hal::report(metrics, key, reading.value);
+    }
     if (data.empty())
         return hal::zynq::skipped("no AMS sysmon voltage channel found; measure the rails on the board");
     data.push_back("Readings only: the limits for each rail have to come from the board's data sheet.");
-    return hal::zynq::verdict(true, data);
+    return hal::zynq::verdict(true, data, metrics);
 }
 
 // ---------------------------------------------------------------------------
@@ -400,7 +410,8 @@ TestOutput PowerManagementTesting::testRealtimePowerConsumption()
     const double watts = hal::zynq::somPowerW();
     if (std::isnan(watts))
         return hal::zynq::skipped("no INA260 power sensor found; measure the supply on the board");
-    return hal::zynq::verdict(watts > 0.0, {"Kria SOM power (INA260): " + std::to_string(watts) + " W"});
+    return hal::zynq::verdict(watts > 0.0, {"Kria SOM power (INA260): " + std::to_string(watts) + " W"},
+        {{"power_w", watts}});
 }
 
 // ---------------------------------------------------------------------------

@@ -6,3 +6,5 @@ add_metrics_check(storage storage_lib storage_lib storage_lib.h StorageTesting
     testFullCapacityVerification:filesystem_total_gb,filesystem_free_gb testSequentialWritePerformance:write_mbps testRandomWriteIops:write_iops)
 add_metrics_check(ethernet ethernet_lib ethernet_lib ethernet_lib.h EthernetTesting
     testJumboFramesSupport:mtu_bytes)
+add_metrics_check(power_management power_management_lib power_management_lib power_management_lib.h PowerManagementTesting
+    testIdlePowerConsumption:power_w testRealtimePowerConsumption:power_w testAllInternalVoltageRails:voltage_VCC_PSPLL_v)
