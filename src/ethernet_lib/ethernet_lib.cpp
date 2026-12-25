@@ -26,7 +26,6 @@
 // ---------------------------------------------------------------------------
 // Zion platform Ethernet constants
 // ---------------------------------------------------------------------------
-static constexpr const char* ETH_IFACE     = ZYNQ_ETH_IFACE;     // "eth0"
 static constexpr int         ETH_SPEED_MBPS = ZYNQ_ETH_SPEED_MBPS; // 1000
 
 // ---------------------------------------------------------------------------
@@ -103,11 +102,11 @@ TestOutput EthernetTesting::test10GigabitLinkEstablishment()
     bool passed = true;
 
     data.push_back("NOTE: Zion platform has Zynq PS GbE (1 Gbps), NOT 10 GbE.");
-    data.push_back("Ethernet interface: " + std::string(ETH_IFACE));
+    data.push_back("Ethernet interface: " + std::string(hal::zynq::ethIface()));
 
-    if (!ifaceExists(ETH_IFACE)) {
+    if (!ifaceExists(hal::zynq::ethIface())) {
         passed = false;
-        data.push_back("FAIL: Interface " + std::string(ETH_IFACE) + " not found.");
+        data.push_back("FAIL: Interface " + std::string(hal::zynq::ethIface()) + " not found.");
         {
             TestOutput _out;
             _out.metrics = metrics;
@@ -119,10 +118,10 @@ TestOutput EthernetTesting::test10GigabitLinkEstablishment()
         }
     }
 
-    std::string state = getLinkState(ETH_IFACE);
+    std::string state = getLinkState(hal::zynq::ethIface());
     data.push_back("Link state: " + state);
 
-    int speed = getLinkSpeedMbps(ETH_IFACE);
+    int speed = getLinkSpeedMbps(hal::zynq::ethIface());
     if (speed > 0) {
         hal::report(metrics, "link_speed_mbps", static_cast<double>(speed));
         data.push_back("Link speed: " + std::to_string(speed) + " Mbps");
@@ -141,7 +140,7 @@ TestOutput EthernetTesting::test10GigabitLinkEstablishment()
     }
 
     if (passed && !(speed > 0))
-        return hal::zynq::measured(false, "eth0 has no link",
+        return hal::zynq::measured(false, hal::zynq::onEth("eth0 has no link"),
                                      data, metrics);
     {
         TestOutput _out;
@@ -181,9 +180,9 @@ TestOutput EthernetTesting::testFullduplexOperation()
     std::vector<std::string> data;
     bool passed = true;
 
-    data.push_back("Full-duplex check for " + std::string(ETH_IFACE));
+    data.push_back("Full-duplex check for " + std::string(hal::zynq::ethIface()));
 
-    if (!ifaceExists(ETH_IFACE)) {
+    if (!ifaceExists(hal::zynq::ethIface())) {
         data.push_back("SKIP: Interface not present.");
         {
             TestOutput _out;
@@ -195,10 +194,10 @@ TestOutput EthernetTesting::testFullduplexOperation()
         }
     }
 
-    std::string duplex = ethReadFile("/sys/class/net/" + std::string(ETH_IFACE) + "/duplex");
+    std::string duplex = ethReadFile("/sys/class/net/" + std::string(hal::zynq::ethIface()) + "/duplex");
     data.push_back("Duplex (sysfs): " + (duplex.empty() ? "(not available — link may be down)" : duplex));
 
-    std::string ethtool = ethRunCmd("ethtool eth0 2>/dev/null | grep -i duplex");
+    std::string ethtool = ethRunCmd(hal::zynq::onEth("ethtool eth0 2>/dev/null | grep -i duplex").c_str());
     if (!ethtool.empty()) data.push_back("ethtool duplex: " + ethtool);
 
     if (duplex == "full") {
@@ -232,7 +231,7 @@ TestOutput EthernetTesting::testJumboFramesSupport()
 
     data.push_back("Jumbo frame (MTU) check for Zion platform GbE");
 
-    if (!ifaceExists(ETH_IFACE)) {
+    if (!ifaceExists(hal::zynq::ethIface())) {
         data.push_back("SKIP: Interface not present.");
         {
             TestOutput _out;
@@ -245,22 +244,22 @@ TestOutput EthernetTesting::testJumboFramesSupport()
         }
     }
 
-    long long mtu = ethReadInt("/sys/class/net/" + std::string(ETH_IFACE) + "/mtu");
+    long long mtu = ethReadInt("/sys/class/net/" + std::string(hal::zynq::ethIface()) + "/mtu");
     hal::report(metrics, "mtu_bytes", static_cast<double>(mtu));
     data.push_back("Current MTU: " + std::to_string(mtu) + " bytes");
 
     // Try to get driver's max MTU
-    std::string maxMtu = ethRunCmd("ip link show eth0 2>/dev/null | grep -o 'mtu [0-9]*'");
+    std::string maxMtu = ethRunCmd(hal::zynq::onEth("ip link show eth0 2>/dev/null | grep -o 'mtu [0-9]*'").c_str());
     if (!maxMtu.empty()) data.push_back("ip link: " + maxMtu);
 
     // The PS Ethernet MAC is a Cadence GEM (macb driver)
-    std::string driver = ethReadFile("/sys/class/net/" + std::string(ETH_IFACE) + "/device/uevent");
+    std::string driver = ethReadFile("/sys/class/net/" + std::string(hal::zynq::ethIface()) + "/device/uevent");
     data.push_back("Zynq PS Ethernet MAC: Cadence GEM (macb driver)");
 
     if (mtu >= 9000) {
         data.push_back("PASS: Jumbo frames supported (MTU " + std::to_string(mtu) + ").");
     } else if (mtu >= 1500) {
-        data.push_back("INFO: Standard MTU 1500. Enable jumbo: ip link set eth0 mtu 9000");
+        data.push_back(hal::zynq::onEth("INFO: Standard MTU 1500. Enable jumbo: ip link set eth0 mtu 9000"));
         data.push_back("NOTE: the largest MTU depends on the MAC configuration; check it on the board.");
     } else {
         passed = false;
@@ -268,7 +267,7 @@ TestOutput EthernetTesting::testJumboFramesSupport()
     }
 
     if (passed && !(mtu >= 9000))
-        return hal::zynq::measured(false, "jumbo frames are not enabled on eth0",
+        return hal::zynq::measured(false, hal::zynq::onEth("jumbo frames are not enabled on eth0"),
                                      data, metrics);
     {
         TestOutput _out;
@@ -378,7 +377,7 @@ TestOutput EthernetTesting::test1gPhyFunctionality()
     data.push_back("Zion platform GbE PHY: BZynq module4213PE (Broadcom Gigabit PHY)");
 
     // Check PHY via ethtool
-    std::string phyInfo = ethRunCmd("ethtool eth0 2>/dev/null");
+    std::string phyInfo = ethRunCmd(hal::zynq::onEth("ethtool eth0 2>/dev/null").c_str());
     if (!phyInfo.empty()) {
         std::istringstream ss(phyInfo);
         std::string line;
@@ -392,14 +391,14 @@ TestOutput EthernetTesting::test1gPhyFunctionality()
     }
 
     // Check driver info
-    std::string phyDriver = ethRunCmd("ethtool -i eth0 2>/dev/null");
+    std::string phyDriver = ethRunCmd(hal::zynq::onEth("ethtool -i eth0 2>/dev/null").c_str());
     if (!phyDriver.empty()) data.push_back("Driver: " + phyDriver.substr(0, 200));
 
     // Check PHY sysfs
-    std::string phySysfs = ethReadFile("/sys/class/net/eth0/phydev/uevent");
+    std::string phySysfs = ethReadFile(hal::zynq::onEth("/sys/class/net/eth0/phydev/uevent"));
     if (!phySysfs.empty()) data.push_back("PHY uevent: " + phySysfs.substr(0, 100));
 
-    int spd = getLinkSpeedMbps(ETH_IFACE);
+    int spd = getLinkSpeedMbps(hal::zynq::ethIface());
     if (spd > 0 && spd < 100) {
         passed = false;
         data.push_back("FAIL: PHY link speed below 100 Mbps.");
@@ -409,7 +408,7 @@ TestOutput EthernetTesting::test1gPhyFunctionality()
     }
 
     if (passed && !(spd > 0))
-        return hal::zynq::measured(false, "eth0 has no link",
+        return hal::zynq::measured(false, hal::zynq::onEth("eth0 has no link"),
                                      data, metrics);
     {
         TestOutput _out;
@@ -433,18 +432,18 @@ TestOutput EthernetTesting::testLinkSpeedNegotiation()
 
     data.push_back("Auto-negotiation check for Zion platform GbE");
 
-    std::string autoneg = ethRunCmd("ethtool eth0 2>/dev/null | grep -i 'auto-negotiation'");
+    std::string autoneg = ethRunCmd(hal::zynq::onEth("ethtool eth0 2>/dev/null | grep -i 'auto-negotiation'").c_str());
     data.push_back("Auto-negotiation: " + (autoneg.empty() ? "(ethtool not available)" : autoneg));
 
-    std::string advertised = ethRunCmd("ethtool eth0 2>/dev/null | grep -i 'advertised'");
+    std::string advertised = ethRunCmd(hal::zynq::onEth("ethtool eth0 2>/dev/null | grep -i 'advertised'").c_str());
     if (!advertised.empty()) data.push_back("Advertised modes: " + advertised.substr(0, 200));
 
-    int spd = getLinkSpeedMbps(ETH_IFACE);
+    int spd = getLinkSpeedMbps(hal::zynq::ethIface());
     hal::report(metrics, "link_speed_mbps", static_cast<double>(spd));
     data.push_back("Negotiated speed: " + (spd > 0 ? std::to_string(spd) + " Mbps" : "(link down)"));
 
     data.push_back("PASS: Link speed negotiation check complete.");
-    return hal::zynq::measured(spd > 0, "eth0 has no link",
+    return hal::zynq::measured(spd > 0, hal::zynq::onEth("eth0 has no link"),
                                  data, metrics);
 }
 

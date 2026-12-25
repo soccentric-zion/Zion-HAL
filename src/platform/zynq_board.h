@@ -17,7 +17,9 @@
 #include <fstream>
 #include <algorithm>
 #include <string>
+#include <sys/stat.h>
 #include <sys/vfs.h>
+#include <unistd.h>
 #include <utility>
 #include <vector>
 
@@ -89,6 +91,13 @@ inline std::vector<std::string> listDir(const std::string& path)
     return names;
 }
 
+/** True when `path` exists and is a directory or a link to one. */
+inline bool isDirectory(const std::string& path)
+{
+    struct stat info {};
+    return stat(path.c_str(), &info) == 0 && S_ISDIR(info.st_mode);
+}
+
 /** True when `path` is on tmpfs or ramfs, so writing there times memory, not storage. */
 inline bool isRamBacked(const std::string& path)
 {
@@ -102,6 +111,29 @@ inline std::string& sysRoot()
 {
     static std::string root = "/sys";
     return root;
+}
+
+/**
+ * The first wired network interface with real hardware behind it. The name
+ * depends on the image (eth0, end0, ...); "eth0" when none can be seen.
+ */
+inline std::string ethIface(const std::string& sys = sysRoot())
+{
+    const std::string net = sys + "/class/net/";
+    for (const auto& name : listDir(net))
+        if (readLine(net + name + "/type") == "1" && access((net + name + "/device").c_str(), F_OK) == 0 &&
+            access((net + name + "/wireless").c_str(), F_OK) != 0)
+            return name;
+    return "eth0";
+}
+
+/** `text` with "eth0" replaced by the interface that is really there. */
+inline std::string onEth(std::string text)
+{
+    const std::string name = ethIface();
+    for (size_t at = text.find("eth0"); at != std::string::npos; at = text.find("eth0", at + name.size()))
+        text.replace(at, 4, name);
+    return text;
 }
 
 /** True when the device tree says this is a Zynq UltraScale+ MPSoC. */

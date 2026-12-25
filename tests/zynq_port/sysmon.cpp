@@ -56,5 +56,20 @@ int main()
     expect(hal::zynq::isZynqMp(sys.string()), "ZynqMP compatible string");
     expect(!hal::zynq::isZynqMp((sys / "nothing").string()), "no device tree");
 
+    const fs::path net = sys / "class/net";
+    fs::create_directories(net / "can0/device");
+    write(net / "can0/type", "280\n");
+    fs::create_directories(net / "docker0"); // no hardware behind it
+    write(net / "docker0/type", "1\n");
+    fs::create_directories(net / "wlan0/device");
+    fs::create_directories(net / "wlan0/wireless");
+    write(net / "wlan0/type", "1\n");
+    fs::create_directories(net / "end0/device");
+    write(net / "end0/type", "1\n");
+    expect(hal::zynq::ethIface(sys.string()) == "end0", "the wired port, whatever it is called");
+    expect(hal::zynq::ethIface((sys / "nothing").string()) == "eth0", "eth0 when nothing is seen");
+    hal::zynq::sysRoot() = sys.string();
+    expect(hal::zynq::onEth("ip link show eth0") == "ip link show end0", "commands name the real port");
+
     return failures ? 1 : 0;
 }
