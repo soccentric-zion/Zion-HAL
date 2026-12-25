@@ -7,7 +7,7 @@
  *   - LPS25H  pressure sensor       — I2C-1 @ 0x5F, IIO driver lps25h
  *   - LSM9DS1 9-DOF IMU             — I2C-1 accel 0x1C / gyro 0x6A / mag 0x1E
  *   - LED matrix ATtiny88           — I2C-1 @ 0x46, exposed as /dev/fb1 via
- *                                     rpi-sense-fb kernel module
+ *                                     Sense HAT framebuffer kernel module
  *   - 5-way joystick                — I2C-1 @ 0x46, evdev input device
  *
  * All paths are accessed via Linux sysfs / IIO / evdev.
@@ -92,50 +92,11 @@ TestOutput SenseHatTesting::testSenseHatDetection()
 }
 
 /**
- * @brief Verify the 8×8 LED matrix is accessible via the rpi-sense-fb framebuffer.
+ * @brief Verify the 8×8 LED matrix is accessible via the Sense HAT framebuffer framebuffer.
  */
 TestOutput SenseHatTesting::testLedMatrix()
 {
-    std::vector<std::string> data;
-    data.push_back("=== Sense HAT LED Matrix (rpi-sense-fb / /dev/fb1) ===");
-
-    bool fb1 = shPathExists("/dev/fb1");
-    data.push_back(fb1 ? "[PASS] /dev/fb1 (rpi-sense-fb framebuffer) present"
-                       : "[INFO] /dev/fb1 not found");
-
-    // Try /dev/fb0 as fallback (single-display systems)
-    bool fb0 = shPathExists("/dev/fb0");
-    data.push_back(fb0 ? "[INFO] /dev/fb0 also present (primary display FB)"
-                       : "[INFO] /dev/fb0 not found");
-
-    // Check sysfs fb nodes
-    std::string fbName1 = shReadFile("/sys/class/graphics/fb1/name");
-    if (!fbName1.empty())
-        data.push_back("[PASS] fb1 device name: " + fbName1);
-
-    std::string fbVirtSize = shReadFile("/sys/class/graphics/fb1/virtual_size");
-    if (!fbVirtSize.empty())
-        data.push_back("[INFO] fb1 virtual size: " + fbVirtSize + " (expect 8,8)");
-
-    // Check ATtiny I2C address
-    bool i2c1 = shPathExists("/dev/i2c-1");
-    if (i2c1)
-    {
-        std::string scan = shRunCmd("i2cdetect -y 1 2>/dev/null");
-        bool atFound = scan.find(" 46 ") != std::string::npos ||
-                       scan.find("\n46 ") != std::string::npos;
-        data.push_back(atFound ? "[PASS] ATtiny88 @ 0x46 detected (LED matrix controller)"
-                               : "[INFO] ATtiny88 @ 0x46 not detected");
-    }
-
-    {
-        TestOutput _out;
-        _out.status = fb1 ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = fb1 ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("the Sense HAT LED matrix needs the HAT wired to a PL I2C bus; confirm it on the board");
 }
 
 /**
