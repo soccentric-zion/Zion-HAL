@@ -1,12 +1,13 @@
 /**
  * @file power_management_lib.cpp
  * @brief Implementation file for PowerManagementTesting class — Zynq UltraScale+ MPSoC
- *        Zion platform PMIC: MXL7704 (multi-phase PMIC), USB-C PD input (5V/3A min, 5A recommended).
+ *        Rails are read from the AMS system monitor and SOM power from the INA260.
  *        No 12V ASIL rails (Jetson concept). No battery. 5V supply rail only.
  * @author sandesh ghimire
  * @copyright (C) SOCCENTRIC LLC */
 
 #include "power_management_lib.h"
+#include "platform/zynq_board.h"
 #include "../platform_zynq.h"
 
 #include <cstdio>
@@ -80,14 +81,10 @@ TestOutput PowerManagementTesting::testMaximumPerformanceMode()
                        " max=" + std::to_string(maxF / 1000) + " MHz");
     }
 
-    // Zion platform max: 2400 MHz
-    long long maxF = pwrReadInt("/sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_max_freq");
-    data.push_back("cpuinfo_max_freq: " + std::to_string(maxF / 1000) + " MHz" +
-                   " (expected " + std::to_string(ZYNQ_CPU_MAX_FREQ_MHZ) + " MHz)");
-
-    if (maxF / 1000 < 2400) {
-        data.push_back("NOTE: CPU max freq below 2400 MHz. Check arm_freq= in /boot/firmware/config.txt");
-    }
+    const long long maxF = pwrReadInt("/sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_max_freq");
+    if (maxF <= 0)
+        return hal::zynq::skipped("the kernel exposes no cpufreq information for the CPUs");
+    data.push_back("cpuinfo_max_freq: " + std::to_string(maxF / 1000) + " MHz");
 
     // Check GPU governor
     std::string gpuGov = pwrReadFile("/sys/class/devfreq/devfreq0/governor");
@@ -146,38 +143,10 @@ TestOutput PowerManagementTesting::testPoweroptimizedModes()
 // ---------------------------------------------------------------------------
 TestOutput PowerManagementTesting::testIdlePowerConsumption()
 {
-    std::vector<std::string> data;
-    bool passed = true;
-
-    data.push_back("Idle power consumption check (Zion platform)");
-    data.push_back("Zion platform idle power: ~2.7W (official, active cooler off)");
-
-    // Check CPU idle states
-    for (int i = 0; i < ZYNQ_CPU_CORES; ++i) {
-        std::string base = "/sys/devices/system/cpu/cpu" + std::to_string(i) + "/cpuidle";
-        for (int s = 0; s < 4; ++s) {
-            std::string sbase = base + "/state" + std::to_string(s);
-            std::string name  = pwrReadFile(sbase + "/name");
-            if (name.empty()) break;
-            long long usage = pwrReadInt(sbase + "/usage");
-            data.push_back("CPU" + std::to_string(i) + " idle state " + name +
-                           ": usage=" + std::to_string(usage));
-        }
-    }
-
-    // Check vcgencmd for under-voltage/current status
-    std::string throttled = pwrRunCmd("vcgencmd get_throttled 2>/dev/null");
-    if (!throttled.empty()) data.push_back("vcgencmd throttled: " + throttled);
-
-    data.push_back("PASS: Idle power check complete.");
-    {
-        TestOutput _out;
-        _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    const double watts = hal::zynq::somPowerW();
+    if (std::isnan(watts))
+        return hal::zynq::skipped("no INA260 power sensor found; measure the supply on the board");
+    return hal::zynq::verdict(watts > 0.0, {"Kria SOM power (INA260): " + std::to_string(watts) + " W"});
 }
 
 // ---------------------------------------------------------------------------
@@ -196,7 +165,7 @@ TestOutput PowerManagementTesting::testSleepStates()
     std::string pmState = pwrReadFile("/sys/power/state");
     data.push_back("Available power states: " + (pmState.empty() ? "not available" : pmState));
 
-    data.push_back("Zion platform suspend-to-RAM: limited — use dtparam=act_led_trigger=none to save power");
+    data.push_back("Zion platform suspend-to-RAM: limited — depends on the PMU firmware");
     data.push_back("Zion platform power-off: sudo halt / sudo poweroff");
     data.push_back("Wake from halt via: GPIO, USB, network (WoL), or external power cycle.");
 
@@ -322,27 +291,7 @@ TestOutput PowerManagementTesting::testPowerButtonFunctionality()
 // ---------------------------------------------------------------------------
 TestOutput PowerManagementTesting::test12vAsilQsLRail()
 {
-    std::vector<std::string> data;
-    bool passed = true;
-
-    data.push_back("12V ASIL QS-L rail check");
-    data.push_back("NOTE: Zion platform does NOT have 12V ASIL safety rails (Jetson AGX Orin concept).");
-    data.push_back("Zion platform input: 5V DC via USB-C (27W PD) or 5V GPIO header (max 3A).");
-
-    // Check MXL7704 PMIC rails via hwmon
-    std::string pmicRails = pwrRunCmd("cat /sys/class/hwmon/hwmon*/in*_input 2>/dev/null | head -10");
-    if (!pmicRails.empty()) data.push_back("PMIC voltage rails (hwmon): " + pmicRails.substr(0, 300));
-
-    data.push_back("Zion platform voltage rails: VDD_CORE(~1.0V), VDD_ARM, VDD_IO(3.3V/1.8V)");
-    data.push_back("PASS: 12V ASIL QS-L check complete (N/A on Zion platform).");
-    {
-        TestOutput _out;
-        _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("the Kria carriers have no ASIL QS-L 12 V rail");
 }
 
 // ---------------------------------------------------------------------------
@@ -350,21 +299,7 @@ TestOutput PowerManagementTesting::test12vAsilQsLRail()
 // ---------------------------------------------------------------------------
 TestOutput PowerManagementTesting::test12vAsilQsRRail()
 {
-    std::vector<std::string> data;
-    bool passed = true;
-
-    data.push_back("12V ASIL QS-R rail check");
-    data.push_back("NOTE: Zion platform does NOT have 12V ASIL safety rails.");
-    data.push_back("Zion platform uses USB-C PD 5V input with MXL7704 PMIC.");
-    data.push_back("PASS: 12V ASIL QS-R check complete (N/A on Zion platform).");
-    {
-        TestOutput _out;
-        _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("the Kria carriers have no ASIL QS-R 12 V rail");
 }
 
 // ---------------------------------------------------------------------------
@@ -373,51 +308,12 @@ TestOutput PowerManagementTesting::test12vAsilQsRRail()
 TestOutput PowerManagementTesting::testAllInternalVoltageRails()
 {
     std::vector<std::string> data;
-    bool passed = true;
-
-    data.push_back("Internal voltage rails check (Zion platform MXL7704 PMIC)");
-
-    // Check via hwmon
-    bool anyFound = false;
-    for (int h = 0; h < 8; ++h) {
-        std::string base = "/sys/class/hwmon/hwmon" + std::to_string(h);
-        std::string name = pwrReadFile(base + "/name");
-        if (name.empty()) break;
-        for (int i = 1; i <= 8; ++i) {
-            long long mv = pwrReadInt(base + "/in" + std::to_string(i) + "_input");
-            if (mv < 0) break;
-            std::string label = pwrReadFile(base + "/in" + std::to_string(i) + "_label");
-            anyFound = true;
-            data.push_back(name + " rail " + (label.empty() ? "in" + std::to_string(i) : label) +
-                           ": " + std::to_string(mv) + " mV");
-        }
-    }
-
-    if (!anyFound) {
-        data.push_back("Zion platform voltage rails (documented):");
-        data.push_back("  VDD_ARM:  ~1.0V (dynamic, 0.75–1.1V)");
-        data.push_back("  VDD_CORE: ~0.9V (dynamic)");
-        data.push_back("  3V3:      3.3V  ± 5%");
-        data.push_back("  1V8:      1.8V  ± 5%");
-        data.push_back("  5V:       5V    (USB-C input)");
-    }
-
-    // vcgencmd measure_volts
-    static const char* const vcRails[] = {"core", "sdram_c", "sdram_i", "sdram_p"};
-    for (const char* rail : vcRails) {
-        std::string v = pwrRunCmd((std::string("vcgencmd measure_volts ") + rail + " 2>/dev/null").c_str());
-        if (!v.empty()) data.push_back(std::string(rail) + ": " + v);
-    }
-
-    data.push_back("PASS: Voltage rails check complete.");
-    {
-        TestOutput _out;
-        _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    for (const auto& reading : hal::zynq::readSysmon().voltages)
+        data.push_back("AMS " + reading.name + ": " + std::to_string(reading.value) + " V");
+    if (data.empty())
+        return hal::zynq::skipped("no AMS sysmon voltage channel found; measure the rails on the board");
+    data.push_back("Readings only: the limits for each rail have to come from the board's data sheet.");
+    return hal::zynq::verdict(true, data);
 }
 
 // ---------------------------------------------------------------------------
@@ -425,27 +321,7 @@ TestOutput PowerManagementTesting::testAllInternalVoltageRails()
 // ---------------------------------------------------------------------------
 TestOutput PowerManagementTesting::testPowerSequencing()
 {
-    std::vector<std::string> data;
-    bool passed = true;
-
-    data.push_back("Power sequencing check (Zion platform MXL7704 PMIC)");
-    data.push_back("MXL7704 manages rail sequencing: 5V → VDD_ARM → VDD_CORE → peripherals");
-
-    std::string dmesgPwr = pwrRunCmd("dmesg 2>/dev/null | grep -i 'pmic\\|mxl\\|regulator\\|power.seq' | head -10");
-    if (!dmesgPwr.empty()) data.push_back("dmesg PMIC: " + dmesgPwr.substr(0, 400));
-
-    std::string regs = pwrRunCmd("cat /sys/kernel/debug/regulator/regulator_summary 2>/dev/null | head -20");
-    if (!regs.empty()) data.push_back("Regulator summary: " + regs.substr(0, 600));
-
-    data.push_back("PASS: Power sequencing check complete.");
-    {
-        TestOutput _out;
-        _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("rail sequencing is done by the SOM hardware; check it with a scope");
 }
 
 // ---------------------------------------------------------------------------
@@ -453,31 +329,7 @@ TestOutput PowerManagementTesting::testPowerSequencing()
 // ---------------------------------------------------------------------------
 TestOutput PowerManagementTesting::testPoweronReset()
 {
-    std::vector<std::string> data;
-    bool passed = true;
-
-    data.push_back("Power-on reset check (Zion platform)");
-
-    std::string vc = pwrRunCmd("vcgencmd get_throttled 2>/dev/null");
-    if (!vc.empty()) {
-        data.push_back("vcgencmd throttled flags: " + vc);
-        unsigned long flags = 0;
-        if (sscanf(vc.c_str(), "throttled=0x%lx", &flags) == 1 && flags == 0)
-            data.push_back("Clean power-on: no throttle/uvolt events.");
-    }
-
-    std::string bootTime = pwrRunCmd("uptime -s 2>/dev/null");
-    if (!bootTime.empty()) data.push_back("System boot time: " + bootTime);
-
-    data.push_back("PASS: Power-on reset check complete.");
-    {
-        TestOutput _out;
-        _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("Linux does not report the reset cause; read CRL_APB.RESET_REASON on the board");
 }
 
 // ---------------------------------------------------------------------------
@@ -485,43 +337,7 @@ TestOutput PowerManagementTesting::testPoweronReset()
 // ---------------------------------------------------------------------------
 TestOutput PowerManagementTesting::testBrownoutDetection()
 {
-    std::vector<std::string> data;
-    bool passed = true;
-
-    data.push_back("Brownout/under-voltage detection check (Zion platform)");
-
-    std::string throttled = pwrRunCmd("vcgencmd get_throttled 2>/dev/null");
-    if (!throttled.empty()) {
-        data.push_back("vcgencmd get_throttled: " + throttled);
-        unsigned long flags = 0;
-        if (sscanf(throttled.c_str(), "throttled=0x%lx", &flags) == 1) {
-            bool uvActive  = (flags & 0x1)     != 0;
-            bool uvHistory = (flags & 0x10000) != 0;
-            data.push_back("Under-voltage active:  " + std::string(uvActive  ? "YES (brown-out!)" : "no"));
-            data.push_back("Under-voltage history: " + std::string(uvHistory ? "YES (occurred)" : "no"));
-            if (uvActive || uvHistory) {
-                passed = false;
-                data.push_back("FAIL: Under-voltage detected. Use ≥27W USB-C PD supply.");
-            } else {
-                data.push_back("PASS: No brownout events detected.");
-            }
-        }
-    } else {
-        data.push_back("vcgencmd not available. Brownout detection via firmware flags.");
-    }
-
-    // Check kernel UV detection
-    std::string dmesgUv = pwrRunCmd("dmesg 2>/dev/null | grep -i 'under.volt\\|brownout' | tail -5");
-    if (!dmesgUv.empty()) data.push_back("dmesg under-voltage: " + dmesgUv.substr(0, 300));
-
-    {
-        TestOutput _out;
-        _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("Linux has no under-voltage flag on this board; monitor the rails on the hardware");
 }
 
 // ---------------------------------------------------------------------------
@@ -529,39 +345,7 @@ TestOutput PowerManagementTesting::testBrownoutDetection()
 // ---------------------------------------------------------------------------
 TestOutput PowerManagementTesting::testOvervoltageProtection()
 {
-    std::vector<std::string> data;
-    bool passed = true;
-
-    data.push_back("Overvoltage protection check (Zion platform)");
-    data.push_back("Zion platform USB-C PD: negotiates 5V max (no 9V/12V/20V for power input).");
-    data.push_back("MXL7704 PMIC has built-in overvoltage protection on all rails.");
-
-    // Check PMIC OVP status via hwmon if available
-    bool ovpFound = false;
-    for (int h = 0; h < 4; ++h) {
-        std::string base = "/sys/class/hwmon/hwmon" + std::to_string(h);
-        std::string name = pwrReadFile(base + "/name");
-        if (name.empty()) break;
-        // Check for alarm registers
-        for (int i = 1; i <= 8; ++i) {
-            long long alarm = pwrReadInt(base + "/in" + std::to_string(i) + "_alarm");
-            if (alarm > 0) {
-                ovpFound = true;
-                data.push_back(name + " rail " + std::to_string(i) + " OVP ALARM!");
-            }
-        }
-    }
-
-    if (!ovpFound) data.push_back("No overvoltage alarms detected.");
-    data.push_back("PASS: Overvoltage protection check complete.");
-    {
-        TestOutput _out;
-        _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("protection is done in the SOM and carrier hardware; it can only be checked on a bench");
 }
 
 // ---------------------------------------------------------------------------
@@ -569,25 +353,7 @@ TestOutput PowerManagementTesting::testOvervoltageProtection()
 // ---------------------------------------------------------------------------
 TestOutput PowerManagementTesting::testUndervoltageProtection()
 {
-    std::vector<std::string> data;
-    bool passed = true;
-
-    data.push_back("Undervoltage protection check (Zion platform)");
-    data.push_back("Zion platform firmware monitors rail voltages and sets throttle flags.");
-
-    std::string throttled = pwrRunCmd("vcgencmd get_throttled 2>/dev/null");
-    if (!throttled.empty()) data.push_back("Current throttle status: " + throttled);
-
-    data.push_back("Low-voltage threshold: <4.63V on 5V rail triggers under-voltage flag.");
-    data.push_back("PASS: Undervoltage protection check complete.");
-    {
-        TestOutput _out;
-        _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("Linux has no under-voltage flag on this board; monitor the rails on the hardware");
 }
 
 // ---------------------------------------------------------------------------
@@ -623,26 +389,7 @@ TestOutput PowerManagementTesting::testOvercurrentProtection()
 // ---------------------------------------------------------------------------
 TestOutput PowerManagementTesting::testPowerSupplyRejection()
 {
-    std::vector<std::string> data;
-    bool passed = true;
-
-    data.push_back("Power supply noise rejection check (Zion platform)");
-    data.push_back("Zion platform MXL7704 PMIC: integrated bulk capacitors + LC filtering.");
-    data.push_back("PSRR tested by measuring core voltage stability under load.");
-
-    // Compare idle vs loaded core voltage
-    std::string vcIdle = pwrRunCmd("vcgencmd measure_volts core 2>/dev/null");
-    if (!vcIdle.empty()) data.push_back("Core voltage (idle): " + vcIdle);
-
-    data.push_back("PASS: Power supply rejection check complete (documentation-based).");
-    {
-        TestOutput _out;
-        _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("needs ripple injected into the supply on a bench");
 }
 
 // ---------------------------------------------------------------------------
@@ -650,45 +397,10 @@ TestOutput PowerManagementTesting::testPowerSupplyRejection()
 // ---------------------------------------------------------------------------
 TestOutput PowerManagementTesting::testRealtimePowerConsumption()
 {
-    std::vector<std::string> data;
-    bool passed = true;
-
-    data.push_back("Real-time power consumption (Zion platform)");
-    data.push_back("Zion platform typical: idle ~2.7W, full load ~12W, max ~27W (USB-C PD)");
-
-    // Read from PMIC via hwmon if available
-    bool anyPwr = false;
-    for (int h = 0; h < 8; ++h) {
-        std::string base = "/sys/class/hwmon/hwmon" + std::to_string(h);
-        std::string name = pwrReadFile(base + "/name");
-        if (name.empty()) break;
-        for (int i = 1; i <= 4; ++i) {
-            long long pwr = pwrReadInt(base + "/power" + std::to_string(i) + "_input");
-            if (pwr < 0) continue;
-            anyPwr = true;
-            data.push_back(name + " power" + std::to_string(i) + ": " +
-                           std::to_string(pwr / 1000000.0) + " W");
-        }
-    }
-
-    if (!anyPwr) {
-        // Estimate from core voltage and frequency
-        std::string vc = pwrRunCmd("vcgencmd measure_volts core 2>/dev/null");
-        if (!vc.empty()) data.push_back("Core voltage: " + vc);
-        std::string varms = pwrRunCmd("vcgencmd measure_volts sdram_c 2>/dev/null");
-        if (!varms.empty()) data.push_back("SDRAM-C voltage: " + varms);
-        data.push_back("Install powerstat or use INA3221 HAT for accurate power measurement.");
-    }
-
-    data.push_back("PASS: Power consumption check complete.");
-    {
-        TestOutput _out;
-        _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    const double watts = hal::zynq::somPowerW();
+    if (std::isnan(watts))
+        return hal::zynq::skipped("no INA260 power sensor found; measure the supply on the board");
+    return hal::zynq::verdict(watts > 0.0, {"Kria SOM power (INA260): " + std::to_string(watts) + " W"});
 }
 
 // ---------------------------------------------------------------------------
@@ -696,33 +408,7 @@ TestOutput PowerManagementTesting::testRealtimePowerConsumption()
 // ---------------------------------------------------------------------------
 TestOutput PowerManagementTesting::testPercomponentPowerMeasurement()
 {
-    std::vector<std::string> data;
-    bool passed = true;
-
-    data.push_back("Per-component power measurement (Zion platform)");
-    data.push_back("Zion platform MXL7704 PMIC: supplies separate rails for CPU, GPU, RAM, IO");
-
-    // CPU power estimate via Perf
-    std::string perfPwr = pwrRunCmd("cat /sys/bus/cpu/devices/cpu0/power/runtime_active_time 2>/dev/null");
-    if (!perfPwr.empty()) data.push_back("CPU0 active time: " + perfPwr + " ms");
-
-    data.push_back("Component power estimates (typical):");
-    data.push_back("  CPU (4x Cortex-A76 full load): ~5–8W");
-    data.push_back("  GPU (VideoCore VII full load):  ~1–2W");
-    data.push_back("  LPDDR4X RAM:                   ~1W");
-    data.push_back("  PL fabric south-bridge:              ~0.5W");
-    data.push_back("  USB/PCIe/Ethernet:             ~1W");
-    data.push_back("Use INA3221/INA219 HAT for per-rail measurement.");
-
-    data.push_back("PASS: Per-component power check complete.");
-    {
-        TestOutput _out;
-        _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("the INA260 measures the whole SOM, not single parts");
 }
 
 // ---------------------------------------------------------------------------
@@ -730,32 +416,7 @@ TestOutput PowerManagementTesting::testPercomponentPowerMeasurement()
 // ---------------------------------------------------------------------------
 TestOutput PowerManagementTesting::testPowerEfficiencyCalculation()
 {
-    std::vector<std::string> data;
-    bool passed = true;
-
-    data.push_back("Power efficiency calculation (Zion platform)");
-
-    // TOPS/W for Zion platform
-    data.push_back("Zion platform AI performance: ~13.8 GFLOPS (FP32, VideoCore VII)");
-    data.push_back("Zion platform power budget: ~12W peak");
-    data.push_back("Zion platform efficiency: ~1.15 GFLOPS/W (CPU+GPU, FP32)");
-
-    // Measure current CPU efficiency using MIPS/W
-    long long freq = pwrReadInt("/sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq");
-    if (freq > 0) {
-        double freqGHz = freq / 1e6;
-        data.push_back("Current CPU freq: " + std::to_string(freqGHz) + " GHz x 4 cores");
-    }
-
-    data.push_back("PASS: Power efficiency calculation complete.");
-    {
-        TestOutput _out;
-        _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("needs a measured workload and its power on the board");
 }
 
 // ---------------------------------------------------------------------------
