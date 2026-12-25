@@ -176,7 +176,7 @@ TestOutput VisionAcceleratorTesting::testDmaEngine2Functionality()
 TestOutput VisionAcceleratorTesting::testDmaBandwidthTesting()
 {
     std::vector<std::string> data;
-    data.push_back("=== DMA Bandwidth (Zion platform LPDDR4X-4267) ===");
+    data.push_back("=== DMA Bandwidth (Zion platform DDR4) ===");
 
     static constexpr size_t MB128 = 128ULL * 1024 * 1024;
     std::vector<uint8_t> buf1(MB128, 0xAA);
@@ -190,7 +190,7 @@ TestOutput VisionAcceleratorTesting::testDmaBandwidthTesting()
     data.push_back("[PASS] DMA bandwidth proxy (memcpy 128 MB): " +
                    std::to_string(static_cast<int>(gbps * 1000)) + " MB/s  (" +
                    std::to_string(static_cast<int>(ms)) + " ms)");
-    data.push_back("[INFO] Zion platform theoretical LPDDR4X-4267 bandwidth: ~34 GB/s (dual-channel)");
+    data.push_back("[INFO] Zion platform theoretical DDR4 bandwidth: ~34 GB/s (dual-channel)");
 
     bool ok = gbps > 1.0;
     {
