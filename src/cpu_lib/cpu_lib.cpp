@@ -1,12 +1,13 @@
 /**
  * @file cpu_lib.cpp
  * @brief Implementation file for CpuTesting class — Zynq UltraScale+ MPSoC (Zynq PS)
- * @details Tests the quad-core Cortex-A76 CPU running at up to 2.4 GHz.
+ * @details Tests the quad-core Cortex-A53 APU of the Zynq UltraScale+ MPSoC.
  * @author sandesh ghimire
  * @copyright (C) SOCCENTRIC LLC */
 
 #include "cpu_lib.h"
 #include "../platform_zynq.h"
+#include "platform/zynq_board.h"
 
 #include <algorithm>
 #include <atomic>
@@ -27,12 +28,12 @@
 #include <vector>
 
 // ---------------------------------------------------------------------------
-// Zynq UltraScale+ MPSoC (Zynq PS Cortex-A76) constants — from platform_zynq.h
+// Zynq UltraScale+ MPSoC (Cortex-A53) constants — from platform_zynq.h
 // ---------------------------------------------------------------------------
 static constexpr int    CPU_CORES          = ZYNQ_CPU_CORES;        // 4
-static constexpr double CPU_MAX_FREQ_MHZ   = ZYNQ_CPU_MAX_FREQ_MHZ; // 2400 MHz
-static constexpr double CPU_MIN_FREQ_MHZ   = ZYNQ_CPU_MIN_FREQ_MHZ; // 1500 MHz
-static constexpr double CPU_TEMP_WARNING_C = ZYNQ_CPU_TEMP_MAX_C;   // 85 °C
+static constexpr double CPU_MAX_FREQ_MHZ   = ZYNQ_CPU_MAX_FREQ_MHZ; // MHz
+static constexpr double CPU_MIN_FREQ_MHZ   = ZYNQ_CPU_MIN_FREQ_MHZ; // MHz
+static constexpr double CPU_TEMP_WARNING_C = ZYNQ_CPU_TEMP_MAX_C;   // °C
 
 // ---------------------------------------------------------------------------
 // Helper utilities
@@ -107,7 +108,7 @@ CpuTesting::~CpuTesting()
 
 // ---------------------------------------------------------------------------
 // 1. testAll12CpuCoresFunctionality
-//    Verify all CPU cores (Cortex-A76 × 4 on Zynq UltraScale+ MPSoC) are online.
+//    Verify all CPU cores (Cortex-A53 × 4 on Zynq UltraScale+ MPSoC) are online.
 // ---------------------------------------------------------------------------
 TestOutput CpuTesting::testAll12CpuCoresFunctionality()
 {
@@ -168,7 +169,7 @@ TestOutput CpuTesting::testAll12CpuCoresFunctionality()
     }
 
     if (passed)
-        data.push_back("All " + std::to_string(CPU_CORES) + " Cortex-A76 cores are online and functional.");
+        data.push_back("All " + std::to_string(CPU_CORES) + " Cortex-A53 cores are online and functional.");
     {
         TestOutput _out;
         _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
@@ -349,7 +350,7 @@ TestOutput CpuTesting::testMulticoreSynchronization()
 
 // ---------------------------------------------------------------------------
 // 5. testCpuClusterCommunication
-//    Verify shared-memory writes are visible across Zynq PS Cortex-A76 cores.
+//    Verify shared-memory writes are visible across Cortex-A53 cores.
 //    Zion platform has a single cluster of 4 cores; we test two pairs: {0,1} and {2,3}.
 // ---------------------------------------------------------------------------
 TestOutput CpuTesting::testCpuClusterCommunication()
@@ -433,7 +434,7 @@ TestOutput CpuTesting::testCoreAffinityAndThreadMigration()
 
     if (passed)
         data.push_back("Core affinity and thread migration verified for all " +
-                       std::to_string(CPU_CORES) + " Cortex-A76 cores.");
+                       std::to_string(CPU_CORES) + " Cortex-A53 cores.");
     {
         TestOutput _out;
         _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
@@ -450,53 +451,14 @@ TestOutput CpuTesting::testCoreAffinityAndThreadMigration()
 // ---------------------------------------------------------------------------
 TestOutput CpuTesting::testCpuThermalThrottling()
 {
-    std::vector<std::string> data;
-    bool passed = true;
-    bool foundAny = false;
+    const double tempC = hal::zynq::dieTemperatureC();
+    if (std::isnan(tempC))
+        return hal::zynq::skipped("no AMS sysmon temperature channel found; read it on the board");
 
-    for (int zone = 0; zone < 20; ++zone) {
-        std::string base = "/sys/class/thermal/thermal_zone" + std::to_string(zone);
-        std::string type = readSysfsLine(base + "/type");
-        if (type.empty())
-            continue;
-        long long tempMilliC = readSysfsInt(base + "/temp");
-        if (tempMilliC < 0)
-            continue;
-        double tempC = tempMilliC / 1000.0;
-        std::ostringstream oss;
-        oss << "Zone " << zone << " (" << type << "): " << tempC << " C";
-        data.push_back(oss.str());
-        foundAny = true;
-        // Zynq PS thermal zone types on Zion platform: "cpu-thermal", "zynq_ps", etc.
-        bool isCpu = type.find("CPU") != std::string::npos || type.find("cpu") != std::string::npos ||
-                     type.find("A76") != std::string::npos || type.find("zynq_ps") != std::string::npos ||
-                     type.find("plio") != std::string::npos || type.find("soc") != std::string::npos;
-        if (isCpu && tempC >= CPU_TEMP_WARNING_C) {
-            passed = false;
-            data.push_back("  FAIL: " + std::to_string(tempC) + " C exceeds warning threshold.");
-        }
-    }
-
-    if (!foundAny) {
-        long long t = readSysfsInt("/sys/class/hwmon/hwmon0/temp1_input");
-        if (t > 0) {
-            data.push_back("hwmon0 temp: " + std::to_string(t / 1000.0) + " C");
-            foundAny = true;
-        }
-    }
-    if (!foundAny)
-        data.push_back("WARNING: No thermal zones accessible (may need elevated privileges).");
-    else
-        data.push_back("Thermal check complete. No throttling condition detected.");
-
-    {
-        TestOutput _out;
-        _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    std::vector<std::string> data = {
+        "Die temperature (AMS sysmon): " + std::to_string(tempC) + " C",
+        "Warning threshold: " + std::to_string(CPU_TEMP_WARNING_C) + " C"};
+    return hal::zynq::verdict(tempC < CPU_TEMP_WARNING_C, data);
 }
 
 // ---------------------------------------------------------------------------
@@ -547,7 +509,7 @@ TestOutput CpuTesting::testCpuPowerStatesAndTransitions()
 
 // ---------------------------------------------------------------------------
 // 9. testL1Cache
-//    Measure L1 D-cache read latency with a 32 KB buffer (fits in 64 KB L1).
+//    Measure L1 D-cache read latency with a 32 KB buffer (the A53 L1 data cache is 32 KB).
 // ---------------------------------------------------------------------------
 TestOutput CpuTesting::testL1Cache()
 {
@@ -601,14 +563,14 @@ TestOutput CpuTesting::testL1Cache()
 // ---------------------------------------------------------------------------
 // 10. testL2Cache
 //     Measure L2 cache performance with a 512 KB buffer.
-//     Zynq PS Cortex-A76: 512 KB L2 per core.
+//     Cortex-A53: 1 MB L2 shared by the four cores.
 // ---------------------------------------------------------------------------
 TestOutput CpuTesting::testL2Cache()
 {
     std::vector<std::string> data;
     bool passed = true;
 
-    const size_t L2_SIZE = 512 * 1024;  // 512 KB — Zion platform Cortex-A76 L2
+    const size_t L2_SIZE = 512 * 1024;  // 512 KB, inside the 1 MB shared L2
     const size_t STRIDE = 64;
     const uint64_t ITERATIONS = 500'000;
 
@@ -648,51 +610,16 @@ TestOutput CpuTesting::testL2Cache()
 // ---------------------------------------------------------------------------
 // 11. testL3Cache
 //     Measure system-level cache / DRAM performance with a 4 MB buffer.
-//     Zynq PS Cortex-A76: no on-die L3; 4 MB exercises DRAM path.
+//     Cortex-A53 has no L3 cache.
 // ---------------------------------------------------------------------------
 TestOutput CpuTesting::testL3Cache()
 {
-    std::vector<std::string> data;
-    bool passed = true;
-
-    const size_t L3_SIZE = 4 * 1024 * 1024;
-    const size_t STRIDE = 64;
-    const uint64_t ITERATIONS = 200'000;
-
-    std::vector<uint8_t> buf(L3_SIZE, 1);
-    volatile uint64_t dummy = 0;
-    for (size_t i = 0; i < L3_SIZE; i += STRIDE)
-        dummy += buf[i];
-
-    auto t0 = std::chrono::high_resolution_clock::now();
-    for (uint64_t iter = 0; iter < ITERATIONS; ++iter)
-        dummy += buf[(iter * STRIDE) % L3_SIZE];
-    auto t1 = std::chrono::high_resolution_clock::now();
-    (void)dummy;
-
-    double totalSec = std::chrono::duration<double>(t1 - t0).count();
-    double latencyNs = (totalSec / ITERATIONS) * 1e9;
-
-    data.push_back("L3 buffer: " + std::to_string(L3_SIZE / 1024 / 1024) + " MB");
-    data.push_back("Avg access latency: " + std::to_string(latencyNs) + " ns");
-    if (latencyNs > 200.0)
-        data.push_back("WARNING: L3 latency " + std::to_string(latencyNs) + " ns > 200 ns.");
-    else
-        data.push_back("Memory (beyond L2) latency within expected range (<200 ns).");
-
-    {
-        TestOutput _out;
-        _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("Cortex-A53 on the Zynq UltraScale+ has no L3 cache; L2 is the last level");
 }
 
 // ---------------------------------------------------------------------------
 // 12. testSystemCache
-//     Read full cache topology for all 4 Cortex-A76 cores from sysfs.
+//     Read full cache topology for all 4 Cortex-A53 cores from sysfs.
 // ---------------------------------------------------------------------------
 TestOutput CpuTesting::testSystemCache()
 {
@@ -898,7 +825,7 @@ TestOutput CpuTesting::testCacheBandwidthAndLatency()
 
 // ---------------------------------------------------------------------------
 // 16. testSinglethreadedPerformance
-//     Integer and FP throughput benchmark, single thread on Cortex-A78AE.
+//     Integer and FP throughput benchmark, single thread on Cortex-A53AE.
 // ---------------------------------------------------------------------------
 TestOutput CpuTesting::testSinglethreadedPerformance()
 {
