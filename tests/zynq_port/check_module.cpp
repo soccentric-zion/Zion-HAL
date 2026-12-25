@@ -24,7 +24,7 @@ int main(int argc, char* argv[])
     static const std::regex leftover(
         "vcgencmd|v3d|V3D|[Vv]ideo[Cc]ore|VC7|[Hh]ailo|BCM[0-9]|bcm[0-9]|[Cc]ortex-?[Aa]7[0-9]|"
         "[Rr]aspberry|\\bRPi\\b|\\bPi ?[45]\\b|RP1[0-9]*\\b|\\brp1\\b|brcm|[Uu]nicam|UNICAM|rpicam|"
-        "libcamera|config\\.txt|/boot/firmware|raspi|[Jj]etson|\\bOrin\\b|\\b[Tt]egra|\\bAGX\\b|nvcam|nvargus|Argus|NvMedia|T234|L4T|[Nn]vidia[,-]|/nvidia|Ampere|MXL7704|bcmgenet|LPDDR4X|dtparam|dtoverlay|Pi OS|rpi[-_]|1f00[0-9a-f]{4}|Coral\\b");
+        "libcamera|config\\.txt|/boot/firmware|raspi|[Jj]etson|\\bOrin\\b|\\b[Tt]egra|\\bAGX\\b|nvcam|nvargus|Argus|NvMedia|T234|L4T|[Nn]vidia[,-]|/nvidia|Ampere|MXL7704|bcmgenet|LPDDR4X|dtparam|dtoverlay|Pi OS|rpi[-_]|1f00[0-9a-f]{4}|Coral\\b|mttcan|ttyAMA");
     int failures = 0;
     auto check_text = [&](const std::string& where, const std::string& text) {
         std::smatch found;

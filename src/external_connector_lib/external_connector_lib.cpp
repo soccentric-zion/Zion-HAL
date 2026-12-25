@@ -505,10 +505,10 @@ TestOutput ExternalConnectorTesting::testGnssAntCon()
     data.push_back("=== GNSS Antenna Connector (Zion platform UART/USB GNSS) ===");
     data.push_back("[INFO] GNSS antenna connector feeds external u-blox module via UART/USB");
 
-    // Check ttyAMA0 for GNSS receiver
-    bool uartOk = ecPathExists("/dev/ttyAMA0");
-    data.push_back(uartOk ? "[PASS] /dev/ttyAMA0 present (GNSS receiver path)"
-                          : "[INFO] /dev/ttyAMA0 absent");
+    // Check ttyPS0 for GNSS receiver
+    bool uartOk = ecPathExists("/dev/ttyPS0");
+    data.push_back(uartOk ? "[PASS] /dev/ttyPS0 present (GNSS receiver path)"
+                          : "[INFO] /dev/ttyPS0 absent");
 
     // Check USB GNSS receiver
     std::string usbGnss = ecRunCmd("lsusb 2>/dev/null | grep -i 'u-blox\\|GNSS\\|GPS' | head -2");

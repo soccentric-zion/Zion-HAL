@@ -26,8 +26,8 @@
 // ---------------------------------------------------------------------------
 // Zion platform – platform constants
 // ---------------------------------------------------------------------------
-// Debug UART on Zion platform is mapped to ttyAMA0 (PL fabric High Speed UART)
-static constexpr const char* DEBUG_UART = "/dev/ttyAMA0";
+// Debug UART on Zion platform is mapped to ttyPS0 (PS UART)
+static constexpr const char* DEBUG_UART = "/dev/ttyPS0";
 // CoreSight bus sysfs root
 static constexpr const char* CORESIGHT_BUS_PATH = "/sys/bus/coresight/devices";
 // perf subsystem paranoid knob
@@ -257,8 +257,8 @@ TestOutput DebugAndDevelopmentInterfaces::testSerialWireDebug()
  * @brief Test the Debug UART interface on Zion platform.
  *
  * The primary debug console on Zynq UltraScale+ MPSoC is exposed through the
- * PL fabric High-Speed UART (ttyAMA0).  The test verifies:
- *  1. At least one /dev/ttyAMA* device is present.
+ * PS UART (ttyPS0).  The test verifies:
+ *  1. At least one /dev/ttyPS* device is present.
  *  2. The device can be opened (O_RDWR | O_NOCTTY | O_NONBLOCK).
  *  3. The device type is reported from sysfs.
  *  4. Line discipline / termios attributes can be retrieved.
@@ -270,20 +270,20 @@ TestOutput DebugAndDevelopmentInterfaces::testDebugUart()
     std::vector<std::string> data;
     bool passed = true;
 
-    // 1. Find all ttyAMA devices (PL fabric High Speed UART)
+    // 1. Find all ttyPS devices (PS UART)
     std::vector<std::string> thsDevices;
     for (int i = 0; i < 8; ++i) {
-        std::string dev = "/dev/ttyAMA" + std::to_string(i);
+        std::string dev = "/dev/ttyPS" + std::to_string(i);
         if (pathExists(dev))
             thsDevices.push_back(dev);
     }
-    data.push_back("ttyAMA devices found: " + std::to_string(thsDevices.size()));
+    data.push_back("ttyPS devices found: " + std::to_string(thsDevices.size()));
     for (const auto& d : thsDevices)
         data.push_back("  " + d);
 
     if (thsDevices.empty()) {
         passed = false;
-        data.push_back("FAIL: No /dev/ttyAMA* device found – debug UART driver not loaded.");
+        data.push_back("FAIL: No /dev/ttyPS* device found – debug UART driver not loaded.");
         {
             TestOutput _out;
             _out.status = hal::Status::FAIL;
@@ -294,7 +294,7 @@ TestOutput DebugAndDevelopmentInterfaces::testDebugUart()
         }
     }
 
-    // 2. Try to open the primary debug UART (ttyAMA0)
+    // 2. Try to open the primary debug UART (ttyPS0)
     const std::string& primaryUart = thsDevices[0];
     int fd = open(primaryUart.c_str(), O_RDWR | O_NOCTTY | O_NONBLOCK);
     if (fd < 0) {
@@ -311,9 +311,9 @@ TestOutput DebugAndDevelopmentInterfaces::testDebugUart()
         data.push_back("Device closed cleanly.");
     }
 
-    // 3. Read sysfs device info for each ttyAMA
+    // 3. Read sysfs device info for each ttyPS
     for (const auto& dev : thsDevices) {
-        // e.g., /sys/class/tty/ttyAMA0/device/driver/module/...
+        // e.g., /sys/class/tty/ttyPS0/device/driver/module/...
         std::string devName = dev.substr(5); // strip "/dev/"
         std::string sysPath = "/sys/class/tty/" + devName;
         if (isDir(sysPath)) {
@@ -330,11 +330,11 @@ TestOutput DebugAndDevelopmentInterfaces::testDebugUart()
         }
     }
 
-    // 4. Check if the active console is ttyAMA (indicates debug UART is live)
+    // 4. Check if the active console is ttyPS (indicates debug UART is live)
     std::string activeConsole = readLine("/sys/class/tty/console/active");
     if (!activeConsole.empty()) {
         data.push_back("Kernel active console: " + activeConsole);
-        if (activeConsole.find("ttyAMA") != std::string::npos)
+        if (activeConsole.find("ttyPS") != std::string::npos)
             data.push_back("  INFO: Debug UART is the primary kernel console (expected on Zion platform).");
     }
 

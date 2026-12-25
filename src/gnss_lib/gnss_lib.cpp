@@ -81,7 +81,7 @@ TestOutput GnssTesting::testGpsSignalReception()
 
     // Check for common GNSS serial ports
     static const std::vector<std::string> gnssPorts = {
-        "/dev/ttyAMA0", "/dev/ttyAMA1", "/dev/ttyUSB0", "/dev/ttyACM0"};
+        "/dev/ttyPS0", "/dev/ttyPS1", "/dev/ttyUSB0", "/dev/ttyACM0"};
     bool portFound = false;
     for (const auto& p : gnssPorts)
     {
@@ -141,7 +141,7 @@ TestOutput GnssTesting::testGlonassSupport()
     }
 
     // u-blox module might expose UBX-MON-GNSS
-    std::string ubxInfo = gnssRunCmd("ubxtool -f /dev/ttyAMA0 -p MON-GNSS 2>/dev/null | head -5");
+    std::string ubxInfo = gnssRunCmd("ubxtool -f /dev/ttyPS0 -p MON-GNSS 2>/dev/null | head -5");
     if (!ubxInfo.empty())
         data.push_back("[INFO] UBX MON-GNSS:\n" + ubxInfo);
 
@@ -296,7 +296,7 @@ TestOutput GnssTesting::testGnssAntennaConnection()
     }
 
     // Check for antenna-short alarm in u-blox UBX
-    std::string ubxMon = gnssRunCmd("ubxtool -f /dev/ttyAMA0 -p MON-HW 2>/dev/null | grep -i ant");
+    std::string ubxMon = gnssRunCmd("ubxtool -f /dev/ttyPS0 -p MON-HW 2>/dev/null | grep -i ant");
     if (!ubxMon.empty())
         data.push_back("[INFO] UBX antenna status: " + ubxMon);
 

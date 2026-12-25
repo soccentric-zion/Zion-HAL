@@ -326,8 +326,8 @@ TestOutput SecurityFeaturesTesting::testDebugPortSecurity()
     data.push_back("Debug port security check (Zion platform)");
 
     // Check if UART debug is accessible
-    std::string uartCon = secRunCmd("systemctl status serial-getty@ttyAMA0.service 2>/dev/null | grep -i 'active\\|inactive'");
-    data.push_back("UART serial console (ttyAMA0): " + (uartCon.empty() ? "not found" : uartCon));
+    std::string uartCon = secRunCmd("systemctl status serial-getty@ttyPS0.service 2>/dev/null | grep -i 'active\\|inactive'");
+    data.push_back("UART serial console (ttyPS0): " + (uartCon.empty() ? "not found" : uartCon));
 
     // Check SSH
     std::string ssh = secRunCmd("systemctl is-active ssh 2>/dev/null");
