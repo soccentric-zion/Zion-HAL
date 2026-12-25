@@ -14,7 +14,7 @@ add_zynq_check(camera_module3 camera_module3_lib camera_module3_lib camera_modul
 add_zynq_check(pcie pcie_lib pcie_lib pcie_lib.h PcieTesting
     )
 add_zynq_check(mcu_interface mcu_interface_lib mcu_interface_lib mcu_interface_lib.h McuInterfaceTesting
-    testMcuGpioInterface)
+    testMcuGpioInterface testMcuDmsInterface testMcuSynchronization testMcuFirmwareOperation)
 add_zynq_check(sense_hat sense_hat_lib sense_hat_lib sense_hat_lib.h SenseHatTesting
     testSenseHatDetection)
 add_zynq_check(ethernet ethernet_lib ethernet_lib ethernet_lib.h EthernetTesting

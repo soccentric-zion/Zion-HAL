@@ -124,14 +124,8 @@ TestOutput McuInterfaceTesting::testMcuFirmwareOperation()
     {
         data.push_back("[INFO] /dev/ttyPS0 not available — skipping firmware probe");
         data.push_back("[INFO] Connect MCU (PL deterministic I/O engine/STM32) TX→Zion platform UART0 RX for this test");
-        {
-            TestOutput _out;
-            _out.status = hal::Status::PASS;
-            _out.severity = hal::Severity::INFO;
-            for (size_t _i = 0; _i < data.size(); ++_i)
-                _out.reason["detail_" + std::to_string(_i)] = data[_i];
-            return _out;
-        }
+        return hal::zynq::measured(false, "no MCU answers; its firmware cannot be probed",
+                                     data);
     }
 
     // Check UART is not being used by another process
@@ -148,14 +142,8 @@ TestOutput McuInterfaceTesting::testMcuFirmwareOperation()
 
     data.push_back("[INFO] MCU firmware test requires MCU running echo firmware");
     data.push_back("[INFO] Expected: send 0xAA 0x55; receive 0x55 0xAA (loopback)");
-    {
-        TestOutput _out;
-        _out.status = hal::Status::PASS;
-        _out.severity = hal::Severity::INFO;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::measured(false, "no MCU answers; its firmware cannot be probed",
+                                 data);
 }
 
 /**
@@ -333,14 +321,8 @@ TestOutput McuInterfaceTesting::testMcuDmsInterface()
     data.push_back(i2cDms.empty() ? "[INFO] No DMS MCU address range on I2C-1"
                                   : "[PASS] DMS MCU candidate address: " + i2cDms);
 
-    {
-        TestOutput _out;
-        _out.status = hal::Status::PASS;
-        _out.severity = hal::Severity::INFO;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::measured(false, "no driver monitoring MCU is part of this board; only candidates are listed",
+                                 data);
 }
 
 /**
@@ -462,14 +444,8 @@ TestOutput McuInterfaceTesting::testMcuSynchronization()
                                   : "[INFO] chrony:\n" + chrony);
 
     data.push_back("[INFO] For μs-level sync: use SPI CS falling edge as start-of-frame timestamp");
-    {
-        TestOutput _out;
-        _out.status = hal::Status::PASS;
-        _out.severity = hal::Severity::INFO;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::measured(ppsOk, "no PPS signal from an MCU",
+                                 data);
 }
 
 /**
