@@ -32,3 +32,5 @@ add_metrics_check(watchdog_and_reset watchdog_and_reset_lib watchdog_and_reset_l
     )
 add_metrics_check(system_integration system_integration_lib system_integration_lib system_integration_lib.h SystemIntegrationTesting
     testEndtoendLatency:memory_latency_us testSystemBottleneckIdentification:memory_used_percent)
+add_metrics_check(debug_and_development_interfaces debug_and_development_interfaces debug_and_development_interfaces debug_and_development_interfaces.h DebugAndDevelopmentInterfaces
+    testPerformanceCounters:arm_pmu_count)

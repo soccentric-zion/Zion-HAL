@@ -188,6 +188,7 @@ TestOutput DebugAndDevelopmentInterfaces::testJtagInterface()
  */
 TestOutput DebugAndDevelopmentInterfaces::testSerialWireDebug()
 {
+    hal::Metrics metrics;
     std::vector<std::string> data;
     bool passed = true;
 
@@ -196,6 +197,7 @@ TestOutput DebugAndDevelopmentInterfaces::testSerialWireDebug()
         data.push_back("FAIL: CoreSight sysfs bus (" + std::string(CORESIGHT_BUS_PATH) + ") not found – SWD infrastructure missing.");
         {
             TestOutput _out;
+            _out.metrics = metrics;
             _out.status = hal::Status::FAIL;
             _out.severity = hal::Severity::ERROR;
             for (size_t _i = 0; _i < data.size(); ++_i)
@@ -215,6 +217,7 @@ TestOutput DebugAndDevelopmentInterfaces::testSerialWireDebug()
 
     // 3. Count CTI devices (Cross-Trigger Interface – needed for SWD halt/resume)
     int ctiCount = countMatchingEntries(CORESIGHT_BUS_PATH, "cti");
+    hal::report(metrics, "cti_count", static_cast<double>(ctiCount));
     data.push_back("CoreSight CTI devices found: " + std::to_string(ctiCount));
     if (ctiCount == 0) {
         passed = false;
@@ -241,6 +244,7 @@ TestOutput DebugAndDevelopmentInterfaces::testSerialWireDebug()
     data.push_back(std::string("SWD interface test: ") + (passed ? "PASS" : "FAIL"));
     {
         TestOutput _out;
+        _out.metrics = metrics;
         _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
         _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
         for (size_t _i = 0; _i < data.size(); ++_i)
@@ -365,6 +369,7 @@ TestOutput DebugAndDevelopmentInterfaces::testDebugUart()
  */
 TestOutput DebugAndDevelopmentInterfaces::testTracePort()
 {
+    hal::Metrics metrics;
     std::vector<std::string> data;
     bool passed = true;
 
@@ -373,6 +378,7 @@ TestOutput DebugAndDevelopmentInterfaces::testTracePort()
         data.push_back("FAIL: CoreSight sysfs bus not present – no trace infrastructure.");
         {
             TestOutput _out;
+            _out.metrics = metrics;
             _out.status = hal::Status::FAIL;
             _out.severity = hal::Severity::ERROR;
             for (size_t _i = 0; _i < data.size(); ++_i)
@@ -407,6 +413,7 @@ TestOutput DebugAndDevelopmentInterfaces::testTracePort()
     }
 
     // 2. ETM check (one per CPU; Zion platform = 12 cores → expect up to 12 ETMs)
+    hal::report(metrics, "etm_count", static_cast<double>(etmCount));
     data.push_back("ETM devices found: " + std::to_string(etmCount));
     if (etmCount == 0) {
         passed = false;
@@ -451,6 +458,7 @@ TestOutput DebugAndDevelopmentInterfaces::testTracePort()
     data.push_back(std::string("Trace port test: ") + (passed ? "PASS" : "FAIL"));
     {
         TestOutput _out;
+        _out.metrics = metrics;
         _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
         _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
         for (size_t _i = 0; _i < data.size(); ++_i)
@@ -480,6 +488,7 @@ TestOutput DebugAndDevelopmentInterfaces::testTracePort()
  */
 TestOutput DebugAndDevelopmentInterfaces::testPerformanceCounters()
 {
+    hal::Metrics metrics;
     std::vector<std::string> data;
     bool passed = true;
 
@@ -490,6 +499,7 @@ TestOutput DebugAndDevelopmentInterfaces::testPerformanceCounters()
         data.push_back("FAIL: Cannot read " + std::string(PERF_PARANOID_PATH) + " – perf_event subsystem not available.");
         {
             TestOutput _out;
+            _out.metrics = metrics;
             _out.status = hal::Status::FAIL;
             _out.severity = hal::Severity::ERROR;
             for (size_t _i = 0; _i < data.size(); ++_i)
@@ -512,6 +522,7 @@ TestOutput DebugAndDevelopmentInterfaces::testPerformanceCounters()
         data.push_back("FAIL: " + std::string(PERF_DEVICES_PATH) + " not found.");
         {
             TestOutput _out;
+            _out.metrics = metrics;
             _out.status = hal::Status::FAIL;
             _out.severity = hal::Severity::ERROR;
             for (size_t _i = 0; _i < data.size(); ++_i)
@@ -548,6 +559,7 @@ TestOutput DebugAndDevelopmentInterfaces::testPerformanceCounters()
         }
     }
 
+    hal::report(metrics, "arm_pmu_count", static_cast<double>(armPmuCount));
     data.push_back("ARM PMU sources: " + std::to_string(armPmuCount));
     if (armPmuCount == 0) {
         passed = false;
@@ -573,6 +585,7 @@ TestOutput DebugAndDevelopmentInterfaces::testPerformanceCounters()
     data.push_back(std::string("Performance counters test: ") + (passed ? "PASS" : "FAIL"));
     {
         TestOutput _out;
+        _out.metrics = metrics;
         _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
         _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
         for (size_t _i = 0; _i < data.size(); ++_i)
