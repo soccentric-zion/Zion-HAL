@@ -18,6 +18,7 @@ RUN apt-get update && apt-get install -y \
     libgrpc++-dev \
     libgrpc-dev \
     libsqlite3-dev \
+    libyaml-cpp-dev \
     binutils \
     pkg-config \
     ninja-build \
