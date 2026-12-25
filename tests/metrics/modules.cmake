@@ -36,3 +36,5 @@ add_metrics_check(debug_and_development_interfaces debug_and_development_interfa
     testPerformanceCounters:arm_pmu_count)
 add_metrics_check(audio_interfaces audio_interfaces audio_interfaces audio_interfaces.h AudioInterfaces
     )
+add_metrics_check(software_interface software_interface_lib software_interface_lib software_interface_lib.h SoftwareInterfaceTesting
+    testLinuxKernelBoot:uptime_s)

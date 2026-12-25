@@ -81,6 +81,7 @@ SoftwareInterfaceTesting::~SoftwareInterfaceTesting()
  */
 TestOutput SoftwareInterfaceTesting::testLinuxKernelBoot()
 {
+    hal::Metrics metrics;
     std::vector<std::string> data;
     data.push_back("=== Linux Kernel Boot (Zynq UltraScale+ MPSoC) ===");
 
@@ -91,6 +92,7 @@ TestOutput SoftwareInterfaceTesting::testLinuxKernelBoot()
         data.push_back("[FAIL] /proc/version not readable");
         {
             TestOutput _out;
+            _out.metrics = metrics;
             _out.status = hal::Status::FAIL;
             _out.severity = hal::Severity::ERROR;
             for (size_t _i = 0; _i < data.size(); ++_i)
@@ -105,6 +107,7 @@ TestOutput SoftwareInterfaceTesting::testLinuxKernelBoot()
     if (!uptimeStr.empty())
     {
         double uptime = std::stod(uptimeStr);
+        hal::report(metrics, "uptime_s", static_cast<double>(static_cast<int>(uptime)));
         data.push_back("[PASS] Uptime: " + std::to_string(static_cast<int>(uptime)) + "s");
     }
 
@@ -117,6 +120,7 @@ TestOutput SoftwareInterfaceTesting::testLinuxKernelBoot()
 
     {
         TestOutput _out;
+        _out.metrics = metrics;
         _out.status = hal::Status::PASS;
         _out.severity = hal::Severity::INFO;
         for (size_t _i = 0; _i < data.size(); ++_i)
