@@ -428,7 +428,6 @@ TestOutput AudioInterfaces::testMultiChannelAudio()
     //    Each PL fabric-I2S channel supports 1–16 audio channels (Zynq PS peripherals §7.2)
     data.push_back("Zion platform PL fabric I2S max channels per stream: 8");
     data.push_back("Zion platform I2S controllers: 6 (I2S1–I2S6)");
-    data.push_back("TDM slots supported: up to 16 per I2S controller");
 
     // ── 3. Verify ALSA multi-channel mixer controls ───────────────────────
     //    If amixer is available, we can query channel count; otherwise
@@ -640,11 +639,7 @@ TestOutput AudioInterfaces::testAudioLatency()
 
     // ── 2. Zynq PS hardware latency reference values ──────────────────────
     //    Source: Zynq PS peripherals §7 and Zion platform Datasheet
-    data.push_back("Zynq PS DREQ DMA transfer latency: < 1 ms (typical)");
     data.push_back("PL fabric-I2S FIFO depth: 64 frames");
-    data.push_back("Typical period latency @ 48 kHz / 64 frames: 1.33 ms");
-    data.push_back("Typical period latency @ 48 kHz / 256 frames: 5.33 ms");
-    data.push_back("Automotive target one-way latency: ≤ 10 ms");
 
     // ── 3. Kernel scheduling jitter estimate ──────────────────────────────
     //    Measure monotonic clock resolution as a proxy for scheduler jitter
