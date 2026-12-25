@@ -168,38 +168,7 @@ TestOutput SystemMemoryTesting::testAll64gbMemoryAccessibility()
 // ---------------------------------------------------------------------------
 TestOutput SystemMemoryTesting::testMemoryBankTesting()
 {
-    std::vector<std::string> data;
-    bool passed = true;
-
-    data.push_back("DDR4 bank structure: single 64-bit channel (Zion platform)");
-
-    // /proc/iomem shows RAM regions
-    std::ifstream iomem("/proc/iomem");
-    if (iomem.is_open()) {
-        std::string line;
-        int ramRegions = 0;
-        while (std::getline(iomem, line)) {
-            if (line.find("System RAM") != std::string::npos) {
-                data.push_back("RAM region: " + line);
-                ++ramRegions;
-            }
-        }
-        data.push_back("Total RAM regions in /proc/iomem: " + std::to_string(ramRegions));
-    }
-
-    // Check NUMA topology (Zion platform is non-NUMA)
-    std::string numaNode = memReadFile("/sys/devices/system/node/node0/meminfo");
-    if (!numaNode.empty()) data.push_back("NUMA node0 present (UMA system)");
-
-    data.push_back("PASS: Memory bank topology verified.");
-    {
-        TestOutput _out;
-        _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("banks are not addressed one by one from Linux");
 }
 
 // ---------------------------------------------------------------------------
@@ -208,22 +177,7 @@ TestOutput SystemMemoryTesting::testMemoryBankTesting()
 // ---------------------------------------------------------------------------
 TestOutput SystemMemoryTesting::test256bitMemoryInterface()
 {
-    std::vector<std::string> data;
-    bool passed = true;
-
-    data.push_back("Memory bus width: " + std::to_string(MEM_BUS) + "-bit (DDR4)");
-    data.push_back("NOTE: Zion platform uses a 64-bit bus. 256-bit interfaces are found on server/HPC platforms.");
-    data.push_back("Theoretical bandwidth: " + std::to_string(MEM_BW) + " GB/s");
-
-    data.push_back("PASS: 64-bit DDR4 memory interface confirmed for Zion platform.");
-    {
-        TestOutput _out;
-        _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("the memory bus width cannot be read from Linux");
 }
 
 // ---------------------------------------------------------------------------
@@ -330,40 +284,14 @@ TestOutput SystemMemoryTesting::testMemoryLatencyMeasurements()
 // ---------------------------------------------------------------------------
 TestOutput SystemMemoryTesting::testMemoryErrorCorrection()
 {
-    std::vector<std::string> data;
-    bool passed = true;
+    const std::string mc = hal::zynq::sysRoot() + "/devices/system/edac/mc/mc0/";
+    const std::string corrected = hal::zynq::readLine(mc + "ce_count");
+    const std::string uncorrected = hal::zynq::readLine(mc + "ue_count");
+    if (corrected.empty() || uncorrected.empty())
+        return hal::zynq::skipped("no EDAC memory controller: ECC is not fitted or not enabled");
 
-    data.push_back("Memory error correction status for Zion platform");
-    data.push_back("Zion platform DDR4: NO hardware ECC support.");
-    data.push_back("Zynq PS memory controller does not implement ECC on DDR4.");
-
-    // Check if EDAC module is loaded
-    std::string edac = memReadFile("/sys/bus/platform/drivers/edac");
-    if (!edac.empty()) {
-        data.push_back("EDAC: " + edac);
-    } else {
-        data.push_back("EDAC subsystem: not active (expected for DDR4 without ECC).");
-    }
-
-    // Check kernel ECC support
-    std::ifstream edacInfo("/sys/devices/system/edac/mc/mc0/ue_count");
-    if (edacInfo.is_open()) {
-        std::string cnt;
-        std::getline(edacInfo, cnt);
-        data.push_back("EDAC uncorrectable errors: " + cnt);
-    }
-
-    data.push_back("NOTE: For ECC memory, use server-grade ARM platforms (e.g., ThunderX2, Altra).");
-    data.push_back("PASS: ECC check complete (non-ECC DDR4 confirmed).");
-
-    {
-        TestOutput _out;
-        _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::verdict(uncorrected == "0",
+                              {"Corrected errors: " + corrected, "Uncorrected errors: " + uncorrected});
 }
 
 // ---------------------------------------------------------------------------
@@ -717,47 +645,7 @@ TestOutput SystemMemoryTesting::testMemoryLeaksDetection()
 // ---------------------------------------------------------------------------
 TestOutput SystemMemoryTesting::testDmaTofromMemory()
 {
-    std::vector<std::string> data;
-    bool passed = true;
-
-    data.push_back("DMA subsystem check (Zion platform Zynq PS DMA controller)");
-
-    // Check DMA channels exposed by Zynq PS
-    bool dmaPresent = false;
-    for (int i = 0; i < 11; ++i) {
-        std::string path = "/sys/bus/platform/devices/10000000.dma/dma/dma" + std::to_string(i) + "chan0";
-        if (access(path.c_str(), F_OK) == 0) {
-            dmaPresent = true;
-            data.push_back("DMA channel: " + path);
-            break;
-        }
-    }
-
-    // Check for zynq-dma driver
-    std::ifstream drvF("/sys/bus/platform/drivers/zynq-dma/uevent");
-    if (drvF.is_open()) {
-        data.push_back("zynq_ps DMA driver: loaded");
-        dmaPresent = true;
-    }
-
-    // Check dmaengine sysfs
-    bool dmaengine = (access("/sys/class/dma", F_OK) == 0);
-    data.push_back("DMA engine sysfs (/sys/class/dma): " + std::string(dmaengine ? "present" : "absent"));
-
-    if (!dmaPresent && !dmaengine) {
-        data.push_back("INFO: DMA channels may be power-gated; test via actual device I/O.");
-    } else {
-        data.push_back("PASS: DMA subsystem detected.");
-    }
-
-    {
-        TestOutput _out;
-        _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("no DMA transfer is made");
 }
 
 // ---------------------------------------------------------------------------
