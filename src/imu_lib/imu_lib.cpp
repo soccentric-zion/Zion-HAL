@@ -133,7 +133,6 @@ TestOutput ImuTesting::test3axisAccelerometer()
     if (!found)
         data.push_back("[WARN] No IIO accelerometer found (connect external IMU via I2C/SPI)");
 
-    data.push_back("[INFO] Typical Zion platform IMU wiring: ICM-42688 on /dev/i2c-1 (GPIO 2/3)");
     return hal::zynq::measured(found, "no IIO accelerometer",
                                  data, metrics);
 }
@@ -240,7 +239,6 @@ TestOutput ImuTesting::testImuDataRate()
     if (!found)
         data.push_back("[WARN] No IIO device with sampling_frequency found");
 
-    data.push_back("[INFO] ICM-42688 supports up to 32 kHz ODR; typical HAT: 200–1000 Hz");
     return hal::zynq::measured(found, "no IIO device reports a sampling frequency",
                                  data, metrics);
 }
