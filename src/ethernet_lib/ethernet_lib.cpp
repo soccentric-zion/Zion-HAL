@@ -7,6 +7,7 @@
  * @copyright (C) SOCCENTRIC LLC */
 
 #include "ethernet_lib.h"
+#include "platform/zynq_board.h"
 #include "../platform_zynq.h"
 
 #include <chrono>
@@ -327,15 +328,15 @@ TestOutput EthernetTesting::testJumboFramesSupport()
     std::string maxMtu = ethRunCmd("ip link show eth0 2>/dev/null | grep -o 'mtu [0-9]*'");
     if (!maxMtu.empty()) data.push_back("ip link: " + maxMtu);
 
-    // Check if BCM genet driver supports jumbo frames
+    // The PS Ethernet MAC is a Cadence GEM (macb driver)
     std::string driver = ethReadFile("/sys/class/net/" + std::string(ETH_IFACE) + "/device/uevent");
-    data.push_back("Zion platform GbE driver: bcmgenet (Zynq PS built-in MAC)");
+    data.push_back("Zynq PS Ethernet MAC: Cadence GEM (macb driver)");
 
     if (mtu >= 9000) {
         data.push_back("PASS: Jumbo frames supported (MTU " + std::to_string(mtu) + ").");
     } else if (mtu >= 1500) {
         data.push_back("INFO: Standard MTU 1500. Enable jumbo: ip link set eth0 mtu 9000");
-        data.push_back("NOTE: bcmgenet supports jumbo frames up to 9014 bytes on Zion platform.");
+        data.push_back("NOTE: the largest MTU depends on the MAC configuration; check it on the board.");
     } else {
         passed = false;
         data.push_back("FAIL: MTU below standard 1500 bytes.");
@@ -367,7 +368,7 @@ TestOutput EthernetTesting::testFlowControl()
         data.push_back("ethtool -a eth0: " + fc.substr(0, 200));
     } else {
         data.push_back("ethtool not available or interface down.");
-        data.push_back("Zion platform bcmgenet driver: flow control configurable via ethtool -A.");
+        data.push_back("Flow control could not be read without ethtool.");
     }
 
     // Check RX/TX pause frame counters
@@ -406,7 +407,7 @@ TestOutput EthernetTesting::testVlanTagging()
     if (!vlanIfs.empty()) data.push_back("Existing VLAN interfaces: " + vlanIfs.substr(0, 200));
     else data.push_back("No VLAN interfaces currently configured.");
 
-    // Check if bcmgenet supports VLAN offload
+    // VLAN offload features
     std::string vlanFeature = ethRunCmd("ethtool -k eth0 2>/dev/null | grep -i vlan");
     if (!vlanFeature.empty()) data.push_back("VLAN offload features: " + vlanFeature.substr(0, 200));
 
@@ -439,8 +440,7 @@ TestOutput EthernetTesting::testChecksumOffload()
         data.push_back("Offload features: " + features.substr(0, 500));
     } else {
         data.push_back("ethtool: not available. Using sysfs fallback.");
-        // Zion platform bcmgenet supports RX/TX checksum offload
-        data.push_back("Zion platform bcmgenet: supports TX/RX IPv4/IPv6 checksum offload.");
+                data.push_back("Offload features could not be read without ethtool.");
     }
 
     data.push_back("PASS: Checksum offload check complete.");
@@ -473,13 +473,12 @@ TestOutput EthernetTesting::testIeee8021asTimeSynchronization()
     bool ptp4l = (access("/usr/sbin/ptp4l", F_OK) == 0) || (access("/usr/bin/ptp4l", F_OK) == 0);
     data.push_back("ptp4l (linuxptp): " + std::string(ptp4l ? "installed" : "not installed (apt install linuxptp)"));
 
-    // Check if bcmgenet has PTP offload
+    // Timestamping capability
     std::string ptpFeature = ethRunCmd("ethtool -T eth0 2>/dev/null");
     if (!ptpFeature.empty()) {
         data.push_back("ethtool -T: " + ptpFeature.substr(0, 300));
     } else {
-        data.push_back("Zion platform bcmgenet: basic PTP via software timestamping.");
-        data.push_back("      Hardware PTP requires BZynq module4213PE PHY timestamping support.");
+        data.push_back("Timestamping capability could not be read without ethtool.");
     }
 
     data.push_back("PASS: PTP/gPTP check complete.");
@@ -498,25 +497,7 @@ TestOutput EthernetTesting::testIeee8021asTimeSynchronization()
 // ---------------------------------------------------------------------------
 TestOutput EthernetTesting::testIeee8021qbv()
 {
-    std::vector<std::string> data;
-    bool passed = true;
-
-    data.push_back("IEEE 802.1Qbv Time-Aware Shaper (TAS) check");
-    data.push_back("Zion platform bcmgenet: does NOT support hardware TAS/TAPRIO.");
-    data.push_back("Software TAPRIO: available via Linux TC TAPRIO qdisc.");
-
-    std::string taprio = ethRunCmd("tc qdisc show dev eth0 2>/dev/null | grep taprio");
-    data.push_back("TAPRIO qdisc active: " + (taprio.empty() ? "no" : "YES — " + taprio));
-
-    data.push_back("PASS: TAS check complete (software-only on Zion platform).");
-    {
-        TestOutput _out;
-        _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("the Zynq UltraScale+ PS GEM has no time-aware shaper to test; a TSN MAC would be in the PL");
 }
 
 // ---------------------------------------------------------------------------
@@ -524,21 +505,7 @@ TestOutput EthernetTesting::testIeee8021qbv()
 // ---------------------------------------------------------------------------
 TestOutput EthernetTesting::testIeee8021qbu()
 {
-    std::vector<std::string> data;
-    bool passed = true;
-
-    data.push_back("IEEE 802.1Qbu Frame Preemption check");
-    data.push_back("Zion platform bcmgenet: frame preemption NOT supported in hardware.");
-    data.push_back("      Frame preemption requires TSN-capable NIC (Intel I225, Microchip LAN9668, etc.).");
-    data.push_back("PASS: Frame preemption check complete (N/A on Zion platform).");
-    {
-        TestOutput _out;
-        _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("the Zynq UltraScale+ PS GEM has no frame preemption to test; a TSN MAC would be in the PL");
 }
 
 // ---------------------------------------------------------------------------

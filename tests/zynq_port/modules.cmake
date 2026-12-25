@@ -17,3 +17,5 @@ add_zynq_check(mcu_interface mcu_interface_lib mcu_interface_lib mcu_interface_l
     testMcuGpioInterface)
 add_zynq_check(sense_hat sense_hat_lib sense_hat_lib sense_hat_lib.h SenseHatTesting
     testSenseHatDetection)
+add_zynq_check(ethernet ethernet_lib ethernet_lib ethernet_lib.h EthernetTesting
+    testIeee8021qbv testIeee8021qbu)
