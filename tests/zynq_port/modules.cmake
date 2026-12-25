@@ -15,7 +15,7 @@ add_zynq_check(pcie pcie_lib pcie_lib pcie_lib.h PcieTesting testPcieReadBandwid
 add_zynq_check(mcu_interface mcu_interface_lib mcu_interface_lib mcu_interface_lib.h McuInterfaceTesting
     testMcuGpioInterface testMcuDmsInterface testMcuSynchronization testMcuFirmwareOperation)
 add_zynq_check(sense_hat sense_hat_lib sense_hat_lib sense_hat_lib.h SenseHatTesting
-    testSenseHatDetection)
+    testSenseHatDetection testTemperatureSensor testHumiditySensor testPressureSensor testJoystick testImuSensors)
 add_zynq_check(ethernet ethernet_lib ethernet_lib ethernet_lib.h EthernetTesting
     testIeee8021qbv testIeee8021qbu)
 add_zynq_check(clock_and_timing clock_and_timing_lib clock_and_timing_lib clock_and_timing_lib.h ClockAndTimingTesting

@@ -142,15 +142,8 @@ TestOutput SenseHatTesting::testTemperatureSensor()
             data.push_back("[INFO] HTS221 not found (Sense HAT not attached or driver not loaded)");
     }
 
-    {
-        TestOutput _out;
-        _out.metrics = metrics;
-        _out.status = hal::Status::PASS;
-        _out.severity = hal::Severity::INFO;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::measured(found, "no HTS221 reading",
+                                 data, metrics);
 }
 
 /**
@@ -185,15 +178,8 @@ TestOutput SenseHatTesting::testHumiditySensor()
     if (!found)
         data.push_back("[INFO] HTS221 humidity IIO channel not available");
 
-    {
-        TestOutput _out;
-        _out.metrics = metrics;
-        _out.status = hal::Status::PASS;
-        _out.severity = hal::Severity::INFO;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::measured(found, "no HTS221 reading",
+                                 data, metrics);
 }
 
 /**
@@ -240,15 +226,8 @@ TestOutput SenseHatTesting::testPressureSensor()
     if (!found)
         data.push_back("[INFO] LPS25H not found (Sense HAT not attached or driver not loaded)");
 
-    {
-        TestOutput _out;
-        _out.metrics = metrics;
-        _out.status = hal::Status::PASS;
-        _out.severity = hal::Severity::INFO;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::measured(found, "no LPS25H reading",
+                                 data, metrics);
 }
 
 /**
@@ -314,14 +293,8 @@ TestOutput SenseHatTesting::testImuSensors()
     if (!magnOk)  data.push_back("[INFO] LSM9DS1 magnetometer IIO channel not found");
     data.push_back("[INFO] Load driver: sudo modprobe lsm9ds1 (or add to /etc/modules)");
 
-    {
-        TestOutput _out;
-        _out.status = hal::Status::PASS;
-        _out.severity = hal::Severity::INFO;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::measured(accelOk || gyroOk || magnOk, "no LSM9DS1 channel",
+                                 data);
 }
 
 /**
@@ -351,14 +324,8 @@ TestOutput SenseHatTesting::testJoystick()
     data.push_back(js0 ? "[INFO] /dev/input/js0 present" : "[INFO] /dev/input/js0 absent");
 
     data.push_back("[INFO] Joystick uses keys: UP/DOWN/LEFT/RIGHT/ENTER");
-    {
-        TestOutput _out;
-        _out.status = hal::Status::PASS;
-        _out.severity = hal::Severity::INFO;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::measured(found, "no Sense HAT joystick",
+                                 data);
 }
 
 /**
