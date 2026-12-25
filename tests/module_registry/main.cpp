@@ -35,6 +35,14 @@ int main() {
                 fail(id + ": missing " + key);
         }
         if (!node["source_path"]) fail(id + ": missing source_path");
+        // A module with a library in src/ must point at its header.
+        const auto src = protos / ".." / "src";
+        for (const std::string& dir : {id + "_lib", id}) {
+            const std::string header = "src/" + dir + "/" + dir + ".h";
+            if (node["source_path"] && std::filesystem::exists(src / dir / (dir + ".h")) &&
+                node["source_path"].as<std::string>() != header)
+                fail(id + ": source_path should be " + header);
+        }
         if (!node["modes"] || !node["modes"].IsSequence() || node["modes"].size() == 0)
             fail(id + ": missing modes");
         if (failures) continue;

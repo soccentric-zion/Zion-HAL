@@ -650,7 +650,7 @@ modules:
     result_type: hal.modules.can_bus.Result
     config_type_url: type.googleapis.com/hal.modules.can_bus.Config
     result_type_url: type.googleapis.com/hal.modules.can_bus.Result
-    source_path: ""
+    source_path: src/can_bus_lib/can_bus_lib.h
 
   - id: rs485
     name: "RS-485"
