@@ -97,7 +97,7 @@ TestOutput EthernetSwitchTesting::testSwitchPortFunctionality()
 {
     std::vector<std::string> data;
     data.push_back("=== Ethernet Switch Port Functionality (Zion platform DSA/switchdev) ===");
-    data.push_back("[INFO] Zion platform has single-port GbE (eth0/BZynq module4213PE); switch via DSA HAT");
+    data.push_back(hal::zynq::onEth("[INFO] Zion platform has single-port GbE (eth0/BZynq module4213PE); switch via DSA HAT"));
 
     // DSA driver
     bool dsaPresent = swPathExists("/sys/bus/platform/drivers/dsa");
@@ -121,9 +121,9 @@ TestOutput EthernetSwitchTesting::testSwitchPortFunctionality()
         data.push_back("[INFO] No DSA switch port interfaces found");
 
     // Built-in eth0 uplink
-    bool eth0Up = ifaceExists(ZYNQ_ETH_IFACE);
-    data.push_back(eth0Up ? "[PASS] eth0 GbE uplink present"
-                          : "[WARN] eth0 not found");
+    bool eth0Up = ifaceExists(hal::zynq::ethIface());
+    data.push_back(eth0Up ? hal::zynq::onEth("[PASS] eth0 GbE uplink present")
+                          : hal::zynq::onEth("[WARN] eth0 not found"));
 
     return hal::zynq::measured(portCount > 0, "no switch ports (the board has one Ethernet port)",
                                  data);
@@ -153,7 +153,7 @@ TestOutput EthernetSwitchTesting::testSwitchForwardingTable()
     else
     {
         data.push_back("[INFO] No FDB entries (no bridge or switch configured)");
-        data.push_back("[INFO] Create bridge: ip link add br0 type bridge && ip link set eth0 master br0");
+        data.push_back(hal::zynq::onEth("[INFO] Create bridge: ip link add br0 type bridge && ip link set eth0 master br0"));
     }
 
     // Show ARP table as L3 forwarding proxy
@@ -170,7 +170,7 @@ TestOutput EthernetSwitchTesting::testSwitchForwardingTable()
 TestOutput EthernetSwitchTesting::testSwitchVlanSupport()
 {
     std::vector<std::string> data;
-    data.push_back("=== VLAN Support (Zion platform eth0 / DSA) ===");
+    data.push_back(hal::zynq::onEth("=== VLAN Support (Zion platform eth0 / DSA) ==="));
 
     // Check 8021q module
     bool mod8021q = swPathExists("/sys/module/8021q") ||
@@ -198,24 +198,24 @@ TestOutput EthernetSwitchTesting::testSwitchVlanSupport()
 TestOutput EthernetSwitchTesting::testSwitchQos()
 {
     std::vector<std::string> data;
-    data.push_back("=== Switch QoS / Traffic Priority (Zion platform eth0) ===");
+    data.push_back(hal::zynq::onEth("=== Switch QoS / Traffic Priority (Zion platform eth0) ==="));
 
     // Show current qdisc on eth0
-    std::string qdisc = swRunCmd("tc qdisc show dev eth0 2>/dev/null");
-    data.push_back(qdisc.empty() ? "[INFO] No tc qdisc on eth0"
-                                 : "[INFO] eth0 qdisc:\n" + qdisc);
+    std::string qdisc = swRunCmd(hal::zynq::onEth("tc qdisc show dev eth0 2>/dev/null"));
+    data.push_back(qdisc.empty() ? hal::zynq::onEth("[INFO] No tc qdisc on eth0")
+                                 : hal::zynq::onEth("[INFO] eth0 qdisc:\n") + qdisc);
 
     // Check for 802.1p priority bits (ethtool -k shows vlan-challenged)
-    std::string ethtoolK = swRunCmd("ethtool -k eth0 2>/dev/null | grep -E 'vlan-challenged|tx-checksumming|generic-segmentation'");
+    std::string ethtoolK = swRunCmd(hal::zynq::onEth("ethtool -k eth0 2>/dev/null | grep -E 'vlan-challenged|tx-checksumming|generic-segmentation'"));
     if (!ethtoolK.empty())
-        data.push_back("[INFO] eth0 features:\n" + ethtoolK);
+        data.push_back(hal::zynq::onEth("[INFO] eth0 features:\n") + ethtoolK);
 
     // DSCP → priority mapping
-    std::string dscp = swRunCmd("tc qdisc show dev eth0 2>/dev/null | grep -c 'prio\\|tbf\\|htb'");
-    data.push_back(dscp == "0" ? "[INFO] No priority qdisc configured on eth0 (default pfifo_fast)"
+    std::string dscp = swRunCmd(hal::zynq::onEth("tc qdisc show dev eth0 2>/dev/null | grep -c 'prio\\|tbf\\|htb'"));
+    data.push_back(dscp == "0" ? hal::zynq::onEth("[INFO] No priority qdisc configured on eth0 (default pfifo_fast)")
                                : "[PASS] Priority qdisc active");
 
-    data.push_back("[INFO] For 802.1Q CoS use: tc qdisc replace dev eth0 root mqprio num_tc 8");
+    data.push_back(hal::zynq::onEth("[INFO] For 802.1Q CoS use: tc qdisc replace dev eth0 root mqprio num_tc 8"));
     return hal::zynq::measured(!dscp.empty() && dscp != "0", "no priority queueing is configured",
                                  data);
 }
@@ -236,10 +236,10 @@ TestOutput EthernetSwitchTesting::testSwitchPortMirroring()
                              : "[INFO] act_mirred not loaded (modprobe act_mirred)");
 
     // Check for existing mirror filters
-    std::string mirrors = swRunCmd("tc filter show dev eth0 2>/dev/null | grep -c 'mirred'");
-    data.push_back("[INFO] Active mirror filters on eth0: " + mirrors);
+    std::string mirrors = swRunCmd(hal::zynq::onEth("tc filter show dev eth0 2>/dev/null | grep -c 'mirred'"));
+    data.push_back(hal::zynq::onEth("[INFO] Active mirror filters on eth0: ") + mirrors);
 
-    data.push_back("[INFO] Setup: tc filter add dev eth0 parent ffff: matchall action mirred egress mirror dev eth1");
+    data.push_back(hal::zynq::onEth("[INFO] Setup: tc filter add dev eth0 parent ffff: matchall action mirred egress mirror dev eth1"));
     {
         TestOutput _out;
         _out.status = mirredMod ? hal::Status::PASS : hal::Status::FAIL;
@@ -256,29 +256,29 @@ TestOutput EthernetSwitchTesting::testSwitchPortMirroring()
 TestOutput EthernetSwitchTesting::testSwitchStatistics()
 {
     std::vector<std::string> data;
-    data.push_back("=== Switch Port Statistics (Zion platform eth0) ===");
+    data.push_back(hal::zynq::onEth("=== Switch Port Statistics (Zion platform eth0) ==="));
 
     // ethtool statistics
-    std::string ethtoolStats = swRunCmd("ethtool -S eth0 2>/dev/null | head -10");
+    std::string ethtoolStats = swRunCmd(hal::zynq::onEth("ethtool -S eth0 2>/dev/null | head -10"));
     data.push_back(ethtoolStats.empty() ? "[INFO] ethtool stats not available"
-                                        : "[PASS] eth0 ethtool stats:\n" + ethtoolStats);
+                                        : hal::zynq::onEth("[PASS] eth0 ethtool stats:\n") + ethtoolStats);
 
     // sysfs net statistics
-    std::string rxPackets = swReadFile("/sys/class/net/eth0/statistics/rx_packets");
-    std::string txPackets = swReadFile("/sys/class/net/eth0/statistics/tx_packets");
-    std::string rxErrors  = swReadFile("/sys/class/net/eth0/statistics/rx_errors");
-    std::string txErrors  = swReadFile("/sys/class/net/eth0/statistics/tx_errors");
+    std::string rxPackets = swReadFile(hal::zynq::onEth("/sys/class/net/eth0/statistics/rx_packets"));
+    std::string txPackets = swReadFile(hal::zynq::onEth("/sys/class/net/eth0/statistics/tx_packets"));
+    std::string rxErrors  = swReadFile(hal::zynq::onEth("/sys/class/net/eth0/statistics/rx_errors"));
+    std::string txErrors  = swReadFile(hal::zynq::onEth("/sys/class/net/eth0/statistics/tx_errors"));
 
     if (!rxPackets.empty())
     {
-        data.push_back("[PASS] eth0 RX packets: " + rxPackets);
-        data.push_back("[INFO] eth0 TX packets: " + txPackets);
-        data.push_back("[INFO] eth0 RX errors:  " + rxErrors);
-        data.push_back("[INFO] eth0 TX errors:  " + txErrors);
+        data.push_back(hal::zynq::onEth("[PASS] eth0 RX packets: ") + rxPackets);
+        data.push_back(hal::zynq::onEth("[INFO] eth0 TX packets: ") + txPackets);
+        data.push_back(hal::zynq::onEth("[INFO] eth0 RX errors:  ") + rxErrors);
+        data.push_back(hal::zynq::onEth("[INFO] eth0 TX errors:  ") + txErrors);
     }
     else
     {
-        data.push_back("[WARN] Cannot read eth0 statistics");
+        data.push_back(hal::zynq::onEth("[WARN] Cannot read eth0 statistics"));
     }
 
     return hal::zynq::measured(!rxPackets.empty(), "no interface statistics to read",
@@ -292,7 +292,7 @@ TestOutput EthernetSwitchTesting::testRedundantSwitchOperation()
 {
     std::vector<std::string> data;
     data.push_back("=== Redundant Switch Operation (Zion platform) ===");
-    data.push_back("[INFO] Zion platform has single GbE (eth0); redundancy via bonding or USB-NIC");
+    data.push_back(hal::zynq::onEth("[INFO] Zion platform has single GbE (eth0); redundancy via bonding or USB-NIC"));
 
     // Check for bonding
     bool bondPresent = swPathExists("/sys/class/net/bond0") ||
@@ -320,8 +320,8 @@ TestOutput EthernetSwitchTesting::testSwitchFailover()
     data.push_back("[INFO] Zion platform has single GbE; failover requires bonding + secondary interface");
 
     // Check current eth0 state
-    std::string operstate = swReadFile("/sys/class/net/eth0/operstate");
-    data.push_back("[INFO] eth0 operstate: " + (operstate.empty() ? "N/A" : operstate));
+    std::string operstate = swReadFile(hal::zynq::onEth("/sys/class/net/eth0/operstate"));
+    data.push_back(hal::zynq::onEth("[INFO] eth0 operstate: ") + (operstate.empty() ? "N/A" : operstate));
 
     // Check for bonding failover log
     std::string bondLog = swRunCmd("journalctl -k --no-pager 2>/dev/null | grep -i 'failover\\|bonding' | tail -3");
@@ -333,7 +333,7 @@ TestOutput EthernetSwitchTesting::testSwitchFailover()
     data.push_back(stpState.empty() ? "[INFO] No STP state (no bridge configured)"
                                     : "[INFO] STP state: " + stpState);
 
-    data.push_back("[INFO] True failover test requires triggering eth0 link-down event");
+    data.push_back(hal::zynq::onEth("[INFO] True failover test requires triggering eth0 link-down event"));
     return hal::zynq::measured(false, "failover needs a link pulled during the test",
                                  data);
 }
