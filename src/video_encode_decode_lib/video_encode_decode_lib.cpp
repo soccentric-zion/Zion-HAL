@@ -21,6 +21,7 @@
  */
 
 #include "video_encode_decode_lib.h"
+#include "platform/zynq_board.h"
 #include "../platform_zynq.h"
 
 #include <algorithm>
@@ -132,7 +133,7 @@ static bool nvjpgPresent()
     return (vedDeviceExists("/dev/video10") || vedDeviceExists("/dev/video11"));
 }
 
-/** Detect ISP/compositor: Zion platform uses libcamera ISP or v4l2 subdevice. */
+/** Detect ISP/compositor: look for a V4L2 ISP subdevice. */
 static bool vicPresent()
 {
     // Zion platform ISP exposed as /dev/video12 (zynq-codec ISP0) or media controller
