@@ -27,3 +27,5 @@ add_zynq_check(communication_interface communication_interface_lib communication
     )
 add_zynq_check(storage storage_lib storage_lib storage_lib.h StorageTesting
     )
+add_zynq_check(reliability reliability_lib reliability_lib reliability_lib.h ReliabilityTesting
+    testBurninTesting)

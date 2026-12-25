@@ -11,6 +11,7 @@
  */
 
 #include "reliability_lib.h"
+#include "platform/zynq_board.h"
 #include "../platform_zynq.h"
 
 #include <array>
@@ -71,41 +72,17 @@ ReliabilityTesting::~ReliabilityTesting()
  */
 TestOutput ReliabilityTesting::testBurninTesting()
 {
-    std::vector<std::string> data;
-    data.push_back("=== Burn-In Proxy (5-second stress, Zion platform) ===");
+    if (std::isnan(hal::zynq::dieTemperatureC()))
+        return hal::zynq::skipped("no AMS sysmon temperature channel found, so a stress run could not be judged");
 
-    std::string throttlePre = relRunCmd("vcgencmd get_throttled 2>/dev/null");
-    data.push_back("[INFO] Throttle before: " + (throttlePre.empty() ? "N/A" : throttlePre));
-
-    // 5-second stress across 4 cores
-    int rc = system("for i in 1 2 3 4; do (dd if=/dev/zero bs=1M count=512 2>/dev/null | md5sum &); done; sleep 5; kill $(jobs -p) 2>/dev/null; true");
+    // 5-second stress across the four A53 cores
+    const int rc = system("for i in 1 2 3 4; do (dd if=/dev/zero bs=1M count=512 2>/dev/null | md5sum &); done; sleep 5; true");
     (void)rc;
 
-    std::string throttlePost = relRunCmd("vcgencmd get_throttled 2>/dev/null");
-    data.push_back("[INFO] Throttle after:  " + (throttlePost.empty() ? "N/A" : throttlePost));
-
-    std::string tempStr = relReadFile("/sys/class/thermal/thermal_zone0/temp");
-    if (!tempStr.empty())
-    {
-        double tempC = std::stod(tempStr) / 1000.0;
-        data.push_back("[INFO] SoC temp after stress: " + std::to_string(tempC) + " °C");
-        data.push_back(tempC < static_cast<double>(ZYNQ_THERMAL_THROTTLE_C)
-                           ? "[PASS] Below throttle threshold"
-                           : "[WARN] At/above throttle threshold");
-    }
-
-    bool uvDetected = !throttlePost.empty() && throttlePost != "throttled=0x0";
-    data.push_back(uvDetected ? "[WARN] Throttle flag set — check power supply"
-                              : "[PASS] No throttle flags after stress");
-    data.push_back("[INFO] Full burn-in (hours) requires dedicated test fixture");
-    {
-        TestOutput _out;
-        _out.status = !uvDetected ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = !uvDetected ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    const double tempC = hal::zynq::dieTemperatureC();
+    return hal::zynq::verdict(tempC < static_cast<double>(ZYNQ_THERMAL_THROTTLE_C),
+        {"Die temperature after stress: " + std::to_string(tempC) + " °C",
+         "Full burn-in (hours) requires a dedicated test fixture."});
 }
 
 /**
