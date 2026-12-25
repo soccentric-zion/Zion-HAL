@@ -5,6 +5,7 @@
  * @copyright (C) SOCCENTRIC LLC */
 
 #include "pcie_lib.h"
+#include "platform/zynq_board.h"
 #include "../platform_zynq.h"
 #include <algorithm>
 #include <cerrno>
@@ -283,81 +284,27 @@ TestOutput PcieTesting::testPcieLinkWidth()
 TestOutput PcieTesting::testPcieLaneReversal()
 {
     std::vector<std::string> data;
-    data.push_back("=== PCIe Lane Reversal Check (Zion platform) ===");
-
-    // Zion platform PCIe controller DT base addresses
-    static const std::vector<std::string> orionControllers = {"pcie@1f00000000",
-                                                              "pcie@141a0000"};
-
-    int foundControllers = 0;
-    for (const auto& ctrl : orionControllers) {
-        std::string dtBase = "/proc/device-tree/" + ctrl + "/";
-        std::ifstream laneMap(dtBase + "nvidia,lane-map");
-        std::ifstream numLanes(dtBase + "nvidia,num-lanes");
-        std::ifstream statusFile(dtBase + "status");
-        if (statusFile.is_open()) {
-            std::string statusVal;
-            std::getline(statusFile, statusVal);
-            statusVal.erase(std::remove(statusVal.begin(), statusVal.end(), '\0'), statusVal.end());
-            if (statusVal == "okay" || statusVal == "ok") {
-                foundControllers++;
-                std::string info = "[INFO] " + ctrl + ": active";
-                if (laneMap.is_open())
-                    info += " (custom lane map configured)";
-                if (numLanes.is_open()) {
-                    std::string lanes;
-                    std::getline(numLanes, lanes);
-                    info += " lanes=" + lanes;
-                }
-                data.push_back(info);
-            }
-        }
-    }
-
-    // Verify lane width negotiation via sysfs
-    std::vector<std::string> devices = getPcieDevices();
     bool allLanesActive = true;
-    for (const auto& device : devices) {
-        std::string devName = device.substr(device.find_last_of('/') + 1);
-        std::string curWidth = readSysfsFile(device + "/current_link_width");
-        std::string maxWidth = readSysfsFile(device + "/max_link_width");
+    for (const auto& device : getPcieDevices()) {
+        const std::string devName = device.substr(device.find_last_of('/') + 1);
+        const std::string curWidth = readSysfsFile(device + "/current_link_width");
+        const std::string maxWidth = readSysfsFile(device + "/max_link_width");
         if (curWidth.empty() || maxWidth.empty())
             continue;
-        try {
-            int cur = std::stoi(curWidth);
-            int max = std::stoi(maxWidth);
-            if (cur == max && cur > 0) {
-                data.push_back("[PASS] " + devName + ": All " + curWidth + " lanes active (no unexpected reversal/loss)");
-            } else if (cur < max) {
-                data.push_back("[WARN] " + devName + ": x" + curWidth + " of x" + maxWidth +
-                               " lanes active (possible lane polarity/reversal issue)");
-                allLanesActive = false;
-            }
-        }
-        catch (...) {
+        const int cur = std::atoi(curWidth.c_str());
+        const int max = std::atoi(maxWidth.c_str());
+        if (cur <= 0 || max <= 0)
+            continue;
+        if (cur >= max) {
+            data.push_back(devName + ": all " + curWidth + " lanes active");
+        } else {
+            data.push_back(devName + ": x" + curWidth + " of x" + maxWidth + " lanes active");
+            allLanesActive = false;
         }
     }
-
-    if (devices.empty() && foundControllers == 0) {
-        {
-            TestOutput _out;
-            _out.status = hal::Status::FAIL;
-            _out.severity = hal::Severity::ERROR;
-            _out.reason["detail_0"] = "No PCIe controllers or devices found";
-            return _out;
-        }
-    }
-
-    data.push_back("DT controllers found: " + std::to_string(foundControllers) +
-                   " | PCIe devices checked: " + std::to_string(devices.size()));
-    {
-        TestOutput _out;
-        _out.status = allLanesActive ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = allLanesActive ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    if (data.empty())
+        return hal::zynq::skipped("no PCIe device reports a link width; fit one on a carrier that routes PCIe");
+    return hal::zynq::verdict(allLanesActive, data);
 }
 
 /**
