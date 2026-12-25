@@ -11,6 +11,7 @@
  */
 
 #include "ethernet_switch_lib.h"
+#include "platform/zynq_board.h"
 #include "../platform_zynq.h"
 
 #include <array>
@@ -124,14 +125,8 @@ TestOutput EthernetSwitchTesting::testSwitchPortFunctionality()
     data.push_back(eth0Up ? "[PASS] eth0 GbE uplink present"
                           : "[WARN] eth0 not found");
 
-    {
-        TestOutput _out;
-        _out.status = eth0Up ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = eth0Up ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::measured(portCount > 0, "no switch ports (the board has one Ethernet port)",
+                                 data);
 }
 
 /**
@@ -165,15 +160,8 @@ TestOutput EthernetSwitchTesting::testSwitchForwardingTable()
     std::string arp = swRunCmd("arp -n 2>/dev/null | grep -v 'incomplete' | head -5");
     data.push_back(arp.empty() ? "[INFO] ARP table empty" : "[INFO] ARP table:\n" + arp);
 
-    {
-        TestOutput _out;
-        _out.metrics = metrics;
-        _out.status = hal::Status::PASS;
-        _out.severity = hal::Severity::INFO;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::measured(!fdb.empty(), "no forwarding entries (no bridge or switch)",
+                                 data, metrics);
 }
 
 /**
@@ -200,14 +188,8 @@ TestOutput EthernetSwitchTesting::testSwitchVlanSupport()
     data.push_back(bridgeVlan.empty() ? "[INFO] No bridge VLAN database"
                                       : "[PASS] Bridge VLANs:\n" + bridgeVlan);
 
-    {
-        TestOutput _out;
-        _out.status = mod8021q ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = mod8021q ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::measured(!vlans.empty() || !bridgeVlan.empty(), "no VLAN is configured",
+                                 data);
 }
 
 /**
@@ -234,14 +216,8 @@ TestOutput EthernetSwitchTesting::testSwitchQos()
                                : "[PASS] Priority qdisc active");
 
     data.push_back("[INFO] For 802.1Q CoS use: tc qdisc replace dev eth0 root mqprio num_tc 8");
-    {
-        TestOutput _out;
-        _out.status = hal::Status::PASS;
-        _out.severity = hal::Severity::INFO;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::measured(!dscp.empty() && dscp != "0", "no priority queueing is configured",
+                                 data);
 }
 
 /**
@@ -305,14 +281,8 @@ TestOutput EthernetSwitchTesting::testSwitchStatistics()
         data.push_back("[WARN] Cannot read eth0 statistics");
     }
 
-    {
-        TestOutput _out;
-        _out.status = !rxPackets.empty() ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = !rxPackets.empty() ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::measured(!rxPackets.empty(), "no interface statistics to read",
+                                 data);
 }
 
 /**
@@ -336,14 +306,8 @@ TestOutput EthernetSwitchTesting::testRedundantSwitchOperation()
                                   : "[PASS] Secondary NIC(s): " + usbNet);
 
     data.push_back("[INFO] For LACP/802.3ad redundancy: modprobe bonding && ip link add bond0 type bond mode 802.3ad");
-    {
-        TestOutput _out;
-        _out.status = hal::Status::PASS;
-        _out.severity = hal::Severity::INFO;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::measured(bondPresent, "no bonded interface",
+                                 data);
 }
 
 /**
@@ -370,14 +334,8 @@ TestOutput EthernetSwitchTesting::testSwitchFailover()
                                     : "[INFO] STP state: " + stpState);
 
     data.push_back("[INFO] True failover test requires triggering eth0 link-down event");
-    {
-        TestOutput _out;
-        _out.status = hal::Status::PASS;
-        _out.severity = hal::Severity::INFO;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::measured(false, "failover needs a link pulled during the test",
+                                 data);
 }
 
 /**
