@@ -48,6 +48,20 @@ inline TestOutput verdict(bool passed, const std::vector<std::string>& lines, Me
     return out;
 }
 
+/**
+ * For a test that only passes when something was read: PASS when it was,
+ * otherwise SKIPPED, with the reason ahead of the lines gathered on the way.
+ */
+inline TestOutput measured(bool found, const std::string& reason, std::vector<std::string> lines,
+                           Metrics metrics = {})
+{
+    if (!found)
+        lines.insert(lines.begin(), "SKIPPED: " + reason);
+    TestOutput out = makeOutput(found ? Status::PASS : Status::SKIPPED, Severity::INFO, lines);
+    out.metrics = std::move(metrics);
+    return out;
+}
+
 /** First line of a file, or "" when it cannot be read. */
 inline std::string readLine(const std::string& path)
 {

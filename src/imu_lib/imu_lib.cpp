@@ -134,15 +134,8 @@ TestOutput ImuTesting::test3axisAccelerometer()
         data.push_back("[WARN] No IIO accelerometer found (connect external IMU via I2C/SPI)");
 
     data.push_back("[INFO] Typical Zion platform IMU wiring: ICM-42688 on /dev/i2c-1 (GPIO 2/3)");
-    {
-        TestOutput _out;
-        _out.metrics = metrics;
-        _out.status = hal::Status::PASS;
-        _out.severity = hal::Severity::INFO;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::measured(found, "no IIO accelerometer",
+                                 data, metrics);
 }
 
 /**
@@ -180,15 +173,8 @@ TestOutput ImuTesting::test3axisGyroscope()
     if (!found)
         data.push_back("[WARN] No IIO gyroscope found");
 
-    {
-        TestOutput _out;
-        _out.metrics = metrics;
-        _out.status = hal::Status::PASS;
-        _out.severity = hal::Severity::INFO;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::measured(found, "no IIO gyroscope",
+                                 data, metrics);
 }
 
 /**
@@ -222,14 +208,8 @@ TestOutput ImuTesting::test3axisMagnetometer()
     if (!found)
         data.push_back("[WARN] No IIO magnetometer found (external compass HAT required)");
 
-    {
-        TestOutput _out;
-        _out.status = hal::Status::PASS;
-        _out.severity = hal::Severity::INFO;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::measured(found, "no IIO magnetometer",
+                                 data);
 }
 
 /**
@@ -261,15 +241,8 @@ TestOutput ImuTesting::testImuDataRate()
         data.push_back("[WARN] No IIO device with sampling_frequency found");
 
     data.push_back("[INFO] ICM-42688 supports up to 32 kHz ODR; typical HAT: 200–1000 Hz");
-    {
-        TestOutput _out;
-        _out.metrics = metrics;
-        _out.status = hal::Status::PASS;
-        _out.severity = hal::Severity::INFO;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::measured(found, "no IIO device reports a sampling frequency",
+                                 data, metrics);
 }
 
 /**
@@ -306,14 +279,8 @@ TestOutput ImuTesting::testImuAccuracy()
         data.push_back("[WARN] No IIO device found for accuracy assessment");
 
     data.push_back("[INFO] Accuracy characterisation requires Allan variance analysis");
-    {
-        TestOutput _out;
-        _out.status = hal::Status::PASS;
-        _out.severity = hal::Severity::INFO;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::measured(false, "accuracy needs a reference fixture; only the bias attributes can be listed",
+                                 data);
 }
 
 /**
@@ -348,14 +315,8 @@ TestOutput ImuTesting::testImuCalibration()
         data.push_back("[WARN] No IIO IMU found for calibration test");
 
     data.push_back("[INFO] Full 6-axis calibration requires known motion fixture");
-    {
-        TestOutput _out;
-        _out.status = hal::Status::PASS;
-        _out.severity = hal::Severity::INFO;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::measured(false, "calibration needs a motion fixture; only the bias attributes can be listed",
+                                 data);
 }
 
 /**
@@ -387,15 +348,8 @@ TestOutput ImuTesting::testImuTemperatureCompensation()
         data.push_back("[WARN] No IIO temperature channel found (no IMU connected)");
 
     data.push_back("[INFO] On-die temperature used by IMU firmware for TC correction");
-    {
-        TestOutput _out;
-        _out.metrics = metrics;
-        _out.status = hal::Status::PASS;
-        _out.severity = hal::Severity::INFO;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::measured(false, "compensation needs a temperature sweep against a reference",
+                                 data, metrics);
 }
 
 /**
