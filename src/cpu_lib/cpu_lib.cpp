@@ -945,13 +945,16 @@ TestOutput CpuTesting::testContextSwitchingPerformance()
         }
 
     std::atomic<bool> ready{false};
+    std::atomic<bool> pipesOk{true};
     std::thread pinger([&]() {
         pinThreadToCore(0);
         uint8_t byte = 1;
         ready.store(true, std::memory_order_release);
         for (int i = 0; i < ROUNDS; ++i) {
-            write(pipeAB[1], &byte, 1);
-            read(pipeBA[0], &byte, 1);
+            if (write(pipeAB[1], &byte, 1) != 1 || read(pipeBA[0], &byte, 1) != 1) {
+                pipesOk = false;
+                break;
+            }
         }
         close(pipeAB[1]);
         close(pipeBA[0]);
@@ -962,8 +965,10 @@ TestOutput CpuTesting::testContextSwitchingPerformance()
         while (!ready.load(std::memory_order_acquire))
             std::this_thread::yield();
         for (int i = 0; i < ROUNDS; ++i) {
-            read(pipeAB[0], &byte, 1);
-            write(pipeBA[1], &byte, 1);
+            if (read(pipeAB[0], &byte, 1) != 1 || write(pipeBA[1], &byte, 1) != 1) {
+                pipesOk = false;
+                break;
+            }
         }
         close(pipeAB[0]);
         close(pipeBA[1]);
@@ -972,6 +977,8 @@ TestOutput CpuTesting::testContextSwitchingPerformance()
     auto t0 = std::chrono::high_resolution_clock::now();
     pinger.join();
     ponger.join();
+    if (!pipesOk)
+        return hal::zynq::verdict(false, {"FAIL: the pipe ping-pong stopped early; no context switch time measured."});
     double totalSec = std::chrono::duration<double>(std::chrono::high_resolution_clock::now() - t0).count();
     double ctxNs = (totalSec / (ROUNDS * 2)) * 1e9;
 

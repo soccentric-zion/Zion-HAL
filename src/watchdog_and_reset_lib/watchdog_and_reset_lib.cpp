@@ -35,6 +35,9 @@ static std::string wdReadFile(const std::string& path)
     return s;
 }
 
+static const char* MAGIC_CLOSE_FAILED =
+    "WARNING: magic close was not accepted; the watchdog may still be running.";
+
 static std::string wdRunCmd(const char* cmd)
 {
     char buf[4096] = {};
@@ -130,7 +133,8 @@ TestOutput WatchdogAndResetTesting::testWatchdogTimerFunctionality()
                            (bootStatus ? "WATCHDOG RESET" : "normal boot"));
 
         // Write 'V' to disable watchdog on close (magic close)
-        write(fd, "V", 1);
+        if (write(fd, "V", 1) != 1)
+            data.push_back(MAGIC_CLOSE_FAILED);
         close(fd);
         data.push_back("PASS: Watchdog opened and queried successfully.");
     } else if (wdWatchdogAccessAllowed()) {
@@ -228,7 +232,8 @@ TestOutput WatchdogAndResetTesting::testWatchdogResetGeneration()
             bool canPretimeout = (info.options & WDIOF_PRETIMEOUT) != 0;
             data.push_back("WDIOF_PRETIMEOUT support: " + std::string(canPretimeout ? "YES" : "no"));
         }
-        write(fd, "V", 1);
+        if (write(fd, "V", 1) != 1)
+            data.push_back(MAGIC_CLOSE_FAILED);
         close(fd);
         data.push_back("PASS: Watchdog reset capability verified.");
     } else if (wdWatchdogAccessAllowed()) {
@@ -280,7 +285,8 @@ TestOutput WatchdogAndResetTesting::testWatchdogInterruptGeneration()
         if (ioctl(fd, WDIOC_GETPRETIMEOUT, &pretimeout) == 0)
             data.push_back("Pretimeout: " + std::to_string(pretimeout) + " s");
 
-        write(fd, "V", 1);
+        if (write(fd, "V", 1) != 1)
+            data.push_back(MAGIC_CLOSE_FAILED);
         close(fd);
     }
 
@@ -393,7 +399,8 @@ TestOutput WatchdogAndResetTesting::testWatchdogReset()
                 else
                     data.push_back("  -> No watchdog reset on last boot.");
             }
-            write(fd, "V", 1);
+            if (write(fd, "V", 1) != 1)
+                data.push_back(MAGIC_CLOSE_FAILED);
             close(fd);
         }
     }

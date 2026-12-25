@@ -185,7 +185,8 @@ TestOutput FunctionalSafetyTesting::testFaultInjectionTesting()
                                (bootStatus != 0 ? " (prior WD reset)" : " (no prior WD reset)"));
 #endif
             // Safe close
-            write(fd, "V", 1);
+            if (write(fd, "V", 1) != 1)
+                data.push_back("[WARN] Magic close was not accepted; the watchdog may still be running.");
             close(fd);
         }
     }

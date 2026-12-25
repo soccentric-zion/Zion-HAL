@@ -117,7 +117,7 @@ TestOutput SerializerDeserializerTesting::testDataIntegrity()
                            : "[INFO] Frame capture failed (camera may not be streaming)");
 
     // Clean up
-    system("rm -f /tmp/serdes_frame.raw 2>/dev/null");
+    std::remove("/tmp/serdes_frame.raw");
 
     {
         TestOutput _out;
