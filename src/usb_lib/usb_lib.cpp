@@ -277,7 +277,6 @@ TestOutput UsbTesting::testUsb32Gen2Speed()
 
     if (!found) {
         data.push_back("[INFO] No USB 3.2 Gen2 (10000 Mbps) devices currently enumerated");
-        data.push_back("[INFO] Zion platform Type-C controller supports Gen2 – connect a 10G device to verify");
         // Presence of the SuperSpeedPlus capable root hub still counts as support
         for (const auto& dev : devs) {
             std::string speed = readSysfs(dev + "/speed");
