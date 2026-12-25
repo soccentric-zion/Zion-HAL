@@ -1093,64 +1093,7 @@ TestOutput CpuTesting::testInterruptLatency()
 // ---------------------------------------------------------------------------
 TestOutput CpuTesting::testDmaOperations()
 {
-    hal::Metrics metrics;
-    std::vector<std::string> data;
-    bool passed = true;
-
-    const size_t BLOCK = 16 * 1024 * 1024; // 16 MB
-    const int PASSES = 4;
-
-    std::vector<uint8_t> src(BLOCK), dst(BLOCK, 0);
-    for (size_t i = 0; i < BLOCK; ++i)
-        src[i] = static_cast<uint8_t>(i & 0xFF);
-
-    double bestBW = 0.0;
-    for (int p = 0; p < PASSES; ++p) {
-        std::fill(dst.begin(), dst.end(), 0);
-        auto t0 = std::chrono::high_resolution_clock::now();
-        std::memcpy(dst.data(), src.data(), BLOCK);
-        double sec = std::chrono::duration<double>(std::chrono::high_resolution_clock::now() - t0).count();
-        double bw = (BLOCK / 1e9) / sec;
-        bestBW = std::max(bestBW, bw);
-        data.push_back("memcpy pass " + std::to_string(p + 1) + ": " + std::to_string(bw) + " GB/s");
-    }
-
-    bool integrityOk = (std::memcmp(src.data(), dst.data(), BLOCK) == 0);
-    data.push_back("Data integrity: " + std::string(integrityOk ? "PASS" : "FAIL"));
-    if (!integrityOk)
-        passed = false;
-
-    hal::report(metrics, "bandwidth_gbps", static_cast<double>(bestBW));
-    data.push_back("Best memcpy bandwidth: " + std::to_string(bestBW) + " GB/s");
-
-    // Report DMA/RAM regions from /proc/iomem
-    std::ifstream iomem("/proc/iomem");
-    if (iomem.is_open()) {
-        std::string line;
-        int shown = 0;
-        while (std::getline(iomem, line) && shown < 4) {
-            if (line.find("DMA") != std::string::npos || line.find("System RAM") != std::string::npos) {
-                data.push_back("/proc/iomem: " + line);
-                ++shown;
-            }
-        }
-    }
-
-    if (bestBW < 5.0) {
-        passed = false;
-        data.push_back("FAIL: DMA bandwidth " + std::to_string(bestBW) + " GB/s below 5 GB/s threshold.");
-    } else {
-        data.push_back("DMA/memcpy operation test completed successfully.");
-    }
-    {
-        TestOutput _out;
-        _out.metrics = metrics;
-        _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
-        _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
-        for (size_t _i = 0; _i < data.size(); ++_i)
-            _out.reason["detail_" + std::to_string(_i)] = data[_i];
-        return _out;
-    }
+    return hal::zynq::skipped("no DMA transfer is made; a memory copy is not one");
 }
 
 /**
