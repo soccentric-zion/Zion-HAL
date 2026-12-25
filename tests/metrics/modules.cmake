@@ -24,3 +24,5 @@ add_metrics_check(clock_and_timing clock_and_timing_lib clock_and_timing_lib clo
     testSystemClockAccuracy:measured_interval_ms testClockJitterMeasurements:interval_mean_ns,jitter_ns)
 add_metrics_check(communication_interface communication_interface_lib communication_interface_lib communication_interface_lib.h CommunicationInterfaceTesting
     testAllI2cBuses:i2c_bus_count)
+add_metrics_check(usb usb_lib usb_lib usb_lib.h UsbTesting
+    testMultipleUsbDeviceEnumeration:device_count testUsbHubs:hub_count,port_count)

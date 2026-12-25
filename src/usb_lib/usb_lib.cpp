@@ -128,6 +128,7 @@ UsbTesting::~UsbTesting()
  */
 TestOutput UsbTesting::testUsbHostMode()
 {
+    hal::Metrics metrics;
     std::vector<std::string> data;
     bool passed = false;
 
@@ -155,6 +156,7 @@ TestOutput UsbTesting::testUsbHostMode()
         }
     }
 
+    hal::report(metrics, "root_hub_count", static_cast<double>(rootHubCount));
     if (rootHubCount > 0) {
         data.push_back("[PASS] Found " + std::to_string(rootHubCount) + " USB root hub(s) – host mode active");
         passed = true;
@@ -164,6 +166,7 @@ TestOutput UsbTesting::testUsbHostMode()
 
     {
         TestOutput _out;
+        _out.metrics = metrics;
         _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
         _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
         for (size_t _i = 0; _i < data.size(); ++_i)
@@ -181,6 +184,7 @@ TestOutput UsbTesting::testUsbHostMode()
  */
 TestOutput UsbTesting::testUsbDeviceMode()
 {
+    hal::Metrics metrics;
     std::vector<std::string> data;
     bool passed = false;
 
@@ -192,6 +196,7 @@ TestOutput UsbTesting::testUsbDeviceMode()
         data.push_back("[FAIL] /sys/class/udc not found – USB gadget framework not loaded");
         {
             TestOutput _out;
+            _out.metrics = metrics;
             _out.status = hal::Status::FAIL;
             _out.severity = hal::Severity::ERROR;
             for (size_t _i = 0; _i < data.size(); ++_i)
@@ -213,6 +218,7 @@ TestOutput UsbTesting::testUsbDeviceMode()
     }
     closedir(dir);
 
+    hal::report(metrics, "udc_count", static_cast<double>(udcCount));
     if (udcCount > 0) {
         data.push_back("[PASS] Found " + std::to_string(udcCount) + " UDC controller(s) – device mode capable");
         passed = true;
@@ -229,6 +235,7 @@ TestOutput UsbTesting::testUsbDeviceMode()
 
     {
         TestOutput _out;
+        _out.metrics = metrics;
         _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
         _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
         for (size_t _i = 0; _i < data.size(); ++_i)
@@ -498,6 +505,7 @@ TestOutput UsbTesting::testUsbPowerDelivery()
  */
 TestOutput UsbTesting::testMultipleUsbDeviceEnumeration()
 {
+    hal::Metrics metrics;
     std::vector<std::string> data;
     bool passed = false;
 
@@ -536,6 +544,7 @@ TestOutput UsbTesting::testMultipleUsbDeviceEnumeration()
             validDevices++;
     }
 
+    hal::report(metrics, "device_count", static_cast<double>(totalDevices));
     data.push_back("Total USB devices (incl. root hubs): " + std::to_string(totalDevices));
     data.push_back("Devices with valid VID:PID        : " + std::to_string(validDevices));
 
@@ -548,6 +557,7 @@ TestOutput UsbTesting::testMultipleUsbDeviceEnumeration()
 
     {
         TestOutput _out;
+        _out.metrics = metrics;
         _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
         _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
         for (size_t _i = 0; _i < data.size(); ++_i)
@@ -706,6 +716,7 @@ TestOutput UsbTesting::testUsbSuspendresume()
  */
 TestOutput UsbTesting::testUsbMassStorageDevices()
 {
+    hal::Metrics metrics;
     std::vector<std::string> data;
     bool passed = false;
 
@@ -772,9 +783,11 @@ TestOutput UsbTesting::testUsbMassStorageDevices()
     if (storageCount == 0 && !passed)
         data.push_back("[INFO] No USB mass storage devices currently connected – connect a USB drive to verify");
 
+    hal::report(metrics, "device_count", static_cast<double>(storageCount));
     data.push_back("USB mass storage interfaces found: " + std::to_string(storageCount));
     {
         TestOutput _out;
+        _out.metrics = metrics;
         _out.status = (passed || storageCount > 0) ? hal::Status::PASS : hal::Status::FAIL;
         _out.severity = (passed || storageCount > 0) ? hal::Severity::INFO : hal::Severity::ERROR;
         for (size_t _i = 0; _i < data.size(); ++_i)
@@ -791,6 +804,7 @@ TestOutput UsbTesting::testUsbMassStorageDevices()
  */
 TestOutput UsbTesting::testUsbCameras()
 {
+    hal::Metrics metrics;
     std::vector<std::string> data;
     bool passed = false;
 
@@ -829,9 +843,11 @@ TestOutput UsbTesting::testUsbCameras()
     if (uvcCount == 0 && !passed)
         data.push_back("[INFO] No USB cameras detected – connect a UVC camera to verify");
 
+    hal::report(metrics, "device_count", static_cast<double>(uvcCount));
     data.push_back("UVC interface count: " + std::to_string(uvcCount));
     {
         TestOutput _out;
+        _out.metrics = metrics;
         _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
         _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
         for (size_t _i = 0; _i < data.size(); ++_i)
@@ -849,6 +865,7 @@ TestOutput UsbTesting::testUsbCameras()
  */
 TestOutput UsbTesting::testUsbNetworkAdapters()
 {
+    hal::Metrics metrics;
     std::vector<std::string> data;
     bool passed = false;
 
@@ -907,9 +924,11 @@ TestOutput UsbTesting::testUsbNetworkAdapters()
     if (netCount == 0 && !passed)
         data.push_back("[INFO] No USB network adapters detected – connect a USB Ethernet/LTE adapter to verify");
 
+    hal::report(metrics, "device_count", static_cast<double>(netCount));
     data.push_back("USB network interface count: " + std::to_string(netCount));
     {
         TestOutput _out;
+        _out.metrics = metrics;
         _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
         _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
         for (size_t _i = 0; _i < data.size(); ++_i)
@@ -926,6 +945,7 @@ TestOutput UsbTesting::testUsbNetworkAdapters()
  */
 TestOutput UsbTesting::testUsbHubs()
 {
+    hal::Metrics metrics;
     std::vector<std::string> data;
     bool passed = false;
 
@@ -983,7 +1003,9 @@ TestOutput UsbTesting::testUsbHubs()
         }
     }
 
+    hal::report(metrics, "hub_count", static_cast<double>(hubCount));
     data.push_back("Total hub count (incl. root hubs): " + std::to_string(hubCount));
+    hal::report(metrics, "port_count", static_cast<double>(totalPorts));
     data.push_back("Total downstream ports           : " + std::to_string(totalPorts));
 
     if (!passed)
@@ -991,6 +1013,7 @@ TestOutput UsbTesting::testUsbHubs()
 
     {
         TestOutput _out;
+        _out.metrics = metrics;
         _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
         _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
         for (size_t _i = 0; _i < data.size(); ++_i)
@@ -1007,6 +1030,7 @@ TestOutput UsbTesting::testUsbHubs()
  */
 TestOutput UsbTesting::testUsbAudioDevices()
 {
+    hal::Metrics metrics;
     std::vector<std::string> data;
     bool passed = false;
 
@@ -1052,9 +1076,11 @@ TestOutput UsbTesting::testUsbAudioDevices()
     if (audioCount == 0 && !passed)
         data.push_back("[INFO] No USB audio devices detected – connect a USB headset/DAC to verify");
 
+    hal::report(metrics, "device_count", static_cast<double>(audioCount));
     data.push_back("USB audio interface count: " + std::to_string(audioCount));
     {
         TestOutput _out;
+        _out.metrics = metrics;
         _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
         _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
         for (size_t _i = 0; _i < data.size(); ++_i)
@@ -1072,6 +1098,7 @@ TestOutput UsbTesting::testUsbAudioDevices()
  */
 TestOutput UsbTesting::testUsbHidDevices()
 {
+    hal::Metrics metrics;
     std::vector<std::string> data;
     bool passed = false;
 
@@ -1125,9 +1152,11 @@ TestOutput UsbTesting::testUsbHidDevices()
     if (hidCount == 0 && !passed)
         data.push_back("[INFO] No USB HID devices detected – connect a USB keyboard/mouse to verify");
 
+    hal::report(metrics, "device_count", static_cast<double>(hidCount));
     data.push_back("USB HID interface count: " + std::to_string(hidCount));
     {
         TestOutput _out;
+        _out.metrics = metrics;
         _out.status = passed ? hal::Status::PASS : hal::Status::FAIL;
         _out.severity = passed ? hal::Severity::INFO : hal::Severity::ERROR;
         for (size_t _i = 0; _i < data.size(); ++_i)
