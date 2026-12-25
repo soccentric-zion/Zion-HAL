@@ -85,6 +85,10 @@ install(TARGETS acu_full_test ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
 install(TARGETS acu_full_test_shared LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
 )
 install(DIRECTORY src/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/zion_hal FILES_MATCHING PATTERN "*.h"
+)
+# The module list read by Zion-Server and Zion-Client.
+install(FILES protos/registry/modules.yaml DESTINATION ${CMAKE_INSTALL_DATADIR}/zion
+    COMPONENT module_registry
 ) # Add tests directory
 add_subdirectory(tests) # ============================================================
 # CPack — DEB / IPK / RPM packaging
