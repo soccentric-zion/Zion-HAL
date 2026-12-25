@@ -4,3 +4,6 @@ add_zynq_check(cpu cpu_lib cpu_lib cpu_lib.h CpuTesting testL3Cache testCpuTherm
 add_zynq_check(gpu gpu_lib gpu_lib gpu_lib.h GpuTesting
     testCudaCoresFunctionality testTensorCoresOperation testStreamingMultiprocessorsAll16Sms
     testFp32ComputePerformance testMemoryBandwidthToGpu testGpuPowerConsumptionAtVariousLoads)
+add_zynq_check(deep_learning_accelerator deep_learning_accelerator_lib deep_learning_accelerator_lib
+    deep_learning_accelerator_lib.h DeepLearningAcceleratorTesting
+    testDla1Functionality testDlaTopsVerification testDlaThermalBehavior)
