@@ -55,7 +55,8 @@ TestOutput GpuTesting::testGpuClockFrequencyStabilityAndThrottling()
             continue;
         const std::string hz = hal::zynq::readLine("/sys/class/devfreq/" + name + "/cur_freq");
         if (!hz.empty())
-            return hal::zynq::verdict(true, {"GPU clock (devfreq " + name + "): " + hz + " Hz"});
+            return hal::zynq::verdict(true, {"GPU clock (devfreq " + name + "): " + hz + " Hz"},
+                                      {{"frequency_mhz", std::strtod(hz.c_str(), nullptr) / 1e6}});
     }
     return hal::zynq::skipped("the kernel exposes no devfreq entry for the Mali-400; read its clock on the board");
 }
@@ -142,7 +143,8 @@ TestOutput GpuTesting::testGpuThermalThrottlingBehavior()
         return hal::zynq::skipped("no AMS sysmon temperature channel found; read it on the board");
     return hal::zynq::verdict(tempC < ZYNQ_GPU_TEMP_MAX_C,
         {"Die temperature, shared by GPU and CPU (AMS sysmon): " + std::to_string(tempC) + " C",
-         "Limit: " + std::to_string(ZYNQ_GPU_TEMP_MAX_C) + " C"});
+         "Limit: " + std::to_string(ZYNQ_GPU_TEMP_MAX_C) + " C"},
+        {{"temperature_c", tempC}});
 }
 
 TestOutput GpuTesting::testGpuPowerConsumptionAtVariousLoads()

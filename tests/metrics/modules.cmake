@@ -8,3 +8,5 @@ add_metrics_check(ethernet ethernet_lib ethernet_lib ethernet_lib.h EthernetTest
     testJumboFramesSupport:mtu_bytes)
 add_metrics_check(power_management power_management_lib power_management_lib power_management_lib.h PowerManagementTesting
     testIdlePowerConsumption:power_w testRealtimePowerConsumption:power_w testAllInternalVoltageRails:voltage_VCC_PSPLL_v)
+add_metrics_check(gpu gpu_lib gpu_lib gpu_lib.h GpuTesting
+    testGpuThermalThrottlingBehavior:temperature_c)
