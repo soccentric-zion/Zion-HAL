@@ -261,3 +261,8 @@ HW_TESTS := gpu|cpu|deep_learning_accelerator|vision_accelerator|storage|video_e
 
 docker-test-host: docker-build ## Run the CTest suites that need no target hardware
 	$(DOCKER_RUN) "cd $(DOCKER_CROSS_BUILD_DIR) && ctest --output-on-failure -j$(JOBS) -E '^test_($(HW_TESTS))\$$'"
+
+# Standard fleet target: run the same stages as .basecamp.yml locally.
+.PHONY: ci
+ci: ## Run the Basecamp pipeline stages locally (setup, build, test, lint)
+	@./bootstrap.sh
